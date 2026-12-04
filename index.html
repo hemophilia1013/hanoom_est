@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>한움에스테틱 관리 시스템</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans KR', sans-serif; background-color: #FAF8F5; color: #3D352E; }
+    .wood-card { background: #FFFFFF; border: 1px solid #EAE3D9; border-radius: 14px; box-shadow: 0 2px 8px rgba(61,53,46,0.04); }
+    .btn-primary { background-color: #8C6D53; color: white; transition: 0.15s; }
+    .btn-primary:hover { background-color: #735740; }
+    .tab-active { background-color: #8C6D53; color: #FFFFFF; font-weight: 600; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<script>
+  // ==========================================
+  // [필수 설정] 구글 Apps Script 웹 앱 URL 입력
+  // ==========================================
+  const GAS_API_URL = "https://script.google.com/macros/library/d/1OC4uxDVBiVscfzrG8WEmJkhlb0LpVFDQjsbwB-lscxEOPT6OavqxVuE8/1"; // 예: "https://script.google.com/macros/s/AKfycb.../exec"
+  const SHOP_PIN = "0000"; // 초기 접속 PIN 번호 (원하는 4자리로 변경)
+</script>
+
+<!-- PIN 잠금 화면 -->
+<div id="pinOverlay" class="fixed inset-0 bg-[#FAF8F5] z-50 flex items-center justify-center p-4">
+  <div class="wood-card p-8 max-w-xs w-full text-center">
+    <h2 class="text-xl font-bold text-[#5C4938] mb-1">한움에스테틱</h2>
+    <p class="text-xs text-stone-500 mb-6">관리자 PIN 번호를 입력하세요</p>
+    <input type="password" id="pinInput" maxlength="4" placeholder="••••" class="w-full text-center text-2xl tracking-widest border border-[#DCD3C6] rounded-lg py-2 mb-4 focus:outline-none focus:border-[#8C6D53]" onkeyup="if(event.key==='Enter') checkPin()">
+    <button onclick="checkPin()" class="w-full btn-primary py-2.5 rounded-lg font-medium">잠금 해제</button>
+  </div>
+</div>
+
+<!-- 상단 헤더 -->
+<header class="bg-white border-b border-[#EAE3D9] sticky top-0 z-30">
+  <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2">
+      <span class="w-3 h-3 rounded-full bg-[#8C6D53]"></span>
+      <h1 class="text-lg font-bold text-[#5C4938]">한움에스테틱 CRM</h1>
+      <span id="syncBadge" class="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">로컬 모드</span>
+    </div>
+    <nav class="flex gap-1.5 overflow-x-auto text-sm">
+      <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-3.5 py-2 rounded-lg tab-active">대시보드</button>
+      <button onclick="switchTab('calendar')" id="tab-calendar" class="px-3.5 py-2 rounded-lg hover:bg-stone-100">예약 캘린더</button>
+      <button onclick="switchTab('members')" id="tab-members" class="px-3.5 py-2 rounded-lg hover:bg-stone-100">회원·차트</button>
+      <button onclick="switchTab('inventory')" id="tab-inventory" class="px-3.5 py-2 rounded-lg hover:bg-stone-100">재고 관리</button>
+      <button onclick="switchTab('programs')" id="tab-programs" class="px-3.5 py-2 rounded-lg hover:bg-stone-100">프로그램 설정</button>
+      <button onclick="loadAllData()" class="px-3 py-2 rounded-lg border border-[#DCD3C6] text-xs hover:bg-stone-50">↻ 새로고침</button>
+    </nav>
+  </div>
+</header>
+
+<!-- 메인 컨텐츠 -->
+<main class="max-w-7xl mx-auto w-full p-4 flex-1">
+
+  <!-- 1. 대시보드 -->
+  <section id="view-dashboard" class="space-y-6">
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div class="wood-card p-4">
+        <p class="text-xs text-stone-500">오늘 예약</p>
+        <p id="stat-todayRes" class="text-2xl font-bold text-[#5C4938] mt-1">0건</p>
+      </div>
+      <div class="wood-card p-4">
+        <p class="text-xs text-stone-500">오늘 관리완료</p>
+        <p id="stat-todayDone" class="text-2xl font-bold text-emerald-700 mt-1">0건</p>
+      </div>
+      <div class="wood-card p-4">
+        <p class="text-xs text-stone-500">이번 달 누적 매출</p>
+        <p id="stat-monthSales" class="text-2xl font-bold text-[#8C6D53] mt-1">0원</p>
+      </div>
+      <div class="wood-card p-4">
+        <p class="text-xs text-stone-500">재고 부족 알림</p>
+        <p id="stat-lowStock" class="text-2xl font-bold text-rose-600 mt-1">0품목</p>
+      </div>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <div class="wood-card p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="font-bold text-[#5C4938]">오늘 예약 타임라인</h2>
+          <button onclick="openResModal()" class="btn-primary text-xs px-3 py-1.5 rounded-lg">+ 새 예약</button>
+        </div>
+        <div id="todayTimeline" class="space-y-2.5 text-sm"></div>
+      </div>
+
+      <div class="wood-card p-5">
+        <h2 class="font-bold text-[#5C4938] mb-4">재고 부족 주의 품목</h2>
+        <div id="lowStockList" class="space-y-2 text-sm"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 예약 캘린더 -->
+  <section id="view-calendar" class="hidden space-y-4">
+    <div class="wood-card p-4 flex flex-wrap justify-between items-center gap-3">
+      <div class="flex items-center gap-2">
+        <button onclick="changeMonth(-1)" class="px-3 py-1 border rounded-lg hover:bg-stone-50">◀</button>
+        <h2 id="calMonthTitle" class="text-lg font-bold text-[#5C4938] min-w-[120px] text-center"></h2>
+        <button onclick="changeMonth(1)" class="px-3 py-1 border rounded-lg hover:bg-stone-50">▶</button>
+      </div>
+      <div class="flex items-center gap-3 text-xs">
+        <span class="px-2 py-1 rounded bg-amber-100 text-amber-800">예약확정</span>
+        <span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">관리완료</span>
+        <span class="px-2 py-1 rounded bg-stone-200 text-stone-600">취소/노쇼</span>
+        <button onclick="openResModal()" class="btn-primary px-3.5 py-2 rounded-lg text-sm">+ 예약 등록</button>
+      </div>
+    </div>
+
+    <div class="wood-card p-4 overflow-x-auto">
+      <div class="grid grid-cols-7 text-center text-xs font-semibold text-stone-500 pb-2 border-b">
+        <div class="text-rose-500">일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div class="text-blue-500">토</div>
+      </div>
+      <div id="calendarGrid" class="grid grid-cols-7 gap-1 pt-2 min-w-[700px]"></div>
+    </div>
+  </section>
+
+  <!-- 3. 회원 및 관리 차트 -->
+  <section id="view-members" class="hidden space-y-4">
+    <div class="wood-card p-4 flex flex-wrap justify-between items-center gap-3">
+      <input type="text" id="memberSearch" oninput="renderMembers()" placeholder="회원 이름 또는 연락처 검색..." class="border border-[#DCD3C6] rounded-lg px-3.5 py-2 text-sm w-full md:w-72">
+      <button onclick="openMemberModal()" class="btn-primary px-4 py-2 rounded-lg text-sm">+ 신규 회원 등록</button>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-5">
+      <div class="wood-card p-4 md:col-span-1 max-h-[650px] overflow-y-auto">
+        <h3 class="font-bold text-sm text-stone-500 mb-3">회원 목록 (<span id="memberCount">0</span>명)</h3>
+        <div id="memberList" class="space-y-2"></div>
+      </div>
+
+      <div id="memberDetailPanel" class="wood-card p-5 md:col-span-2">
+        <p class="text-stone-400 text-sm text-center py-20">좌측 목록에서 회원을 선택하면 상세 정보와 누적 관리 차트가 표시됩니다.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. 재고 관리 -->
+  <section id="view-inventory" class="hidden space-y-4">
+    <div class="wood-card p-4 flex justify-between items-center">
+      <h2 class="font-bold text-[#5C4938]">시술 소모품 및 판매용 제품 재고</h2>
+      <button onclick="openInvModal()" class="btn-primary px-4 py-2 rounded-lg text-sm">+ 품목 추가</button>
+    </div>
+    <div class="wood-card overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-[#F5F1EB] text-stone-600 border-b">
+          <tr>
+            <th class="p-3">구분</th><th class="p-3">품목명</th><th class="p-3">현재 수량</th><th class="p-3">안전 재고</th><th class="p-3">상태</th><th class="p-3">입출고 조정</th>
+          </tr>
+        </thead>
+        <tbody id="inventoryTable" class="divide-y"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 5. 프로그램 설정 -->
+  <section id="view-programs" class="hidden space-y-4">
+    <div class="wood-card p-4 flex justify-between items-center">
+      <h2 class="font-bold text-[#5C4938]">관리 프로그램 메뉴판</h2>
+      <button onclick="openProgModal()" class="btn-primary px-4 py-2 rounded-lg text-sm">+ 프로그램 추가</button>
+    </div>
+    <div class="wood-card overflow-x-auto">
+      <table class="w-full text-sm text-left">
+        <thead class="bg-[#F5F1EB] text-stone-600 border-b">
+          <tr>
+            <th class="p-3">프로그램명</th><th class="p-3">소요시간</th><th class="p-3">1회 단가</th><th class="p-3">패키지 기준</th><th class="p-3">관리</th>
+          </tr>
+        </thead>
+        <tbody id="programTable" class="divide-y"></tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- 모달 영역 (회원 / 예약 / 관리완료 / 재고 / 프로그램) -->
+<div id="modalBackdrop" class="fixed inset-0 bg-black/40 z-40 hidden flex items-center justify-center p-4">
+  <div id="modalContent" class="wood-card p-6 max-w-md w-full max-h-[90vh] overflow-y-auto"></div>
+</div>
+
+<script>
+// 전역 상태
+let db = { Members: [], History: [], Reservations: [], Inventory: [], Programs: [] };
+let currentCalDate = new Date();
+let selectedMemberId = null;
+
+// PIN 확인
+function checkPin() {
+  if (document.getElementById('pinInput').value === SHOP_PIN) {
+    document.getElementById('pinOverlay').classList.add('hidden');
+    loadAllData();
+  } else {
+    alert('PIN 번호가 일치하지 않습니다.');
+  }
+}
+
+// 초기 데이터 로드 (GAS 연동 또는 LocalStorage 폴백)
+async function loadAllData() {
+  const badge = document.getElementById('syncBadge');
+  if (GAS_API_URL) {
+    badge.textContent = '구글 시트 동기화 중...';
+    try {
+      const res = await fetch(GAS_API_URL);
+      const json = await res.json();
+      if (json.status === 'success') {
+        db = json.data;
+        badge.textContent = '구글 시트 연결됨';
+        badge.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+      }
+    } catch (e) {
+      alert('구글 시트 연결 오류: 로컬 데이터로 전환합니다.');
+    }
+  } else {
+    const saved = localStorage.getItem('hanum_crm_local');
+    if (saved) {
+      db = JSON.parse(saved);
+    } else {
+      db.Programs = [
+        { id: 'P1', name: '수분 진정 아로마 케어', duration: 60, singlePrice: 70000, packageCount: 10, packagePrice: 600000 },
+        { id: 'P2', name: '윤곽 리프팅 집중 케어', duration: 90, singlePrice: 110000, packageCount: 10, packagePrice: 950000 }
+      ];
+      saveLocal();
+    }
+  }
+  renderAll();
+}
+
+function saveLocal() {
+  localStorage.setItem('hanum_crm_local', JSON.stringify(db));
+}
+
+async function apiPost(payload) {
+  if (GAS_API_URL) {
+    await fetch(GAS_API_URL, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    await loadAllData();
+  } else {
+    // 로컬 모드 동작
+    const { action, sheetName, item, id } = payload;
+    if (action === 'add') db[sheetName].push(item);
+    else if (action === 'update') {
+      const idx = db[sheetName].findIndex(x => String(x.id) === String(item.id));
+      if (idx > -1) db[sheetName][idx] = item;
+    } else if (action === 'delete') {
+      db[sheetName] = db[sheetName].filter(x => String(x.id) !== String(id));
+    } else if (action === 'completeSession') {
+      const r = db.Reservations.find(x => String(x.id) === String(payload.reservation.id));
+      if (r) r.status = '관리완료';
+      db.History.push(payload.historyItem);
+      if (payload.deductTicket && r && r.memberId) {
+        const m = db.Members.find(x => String(x.id) === String(r.memberId));
+        if (m) m.remainCount = Math.max(0, Number(m.remainCount) - 1);
+      }
+    }
+    saveLocal();
+    renderAll();
+  }
+}
+
+// 탭 전환
+function switchTab(tab) {
+  ['dashboard', 'calendar', 'members', 'inventory', 'programs'].forEach(t => {
+    document.getElementById('view-' + t).classList.add('hidden');
+    document.getElementById('tab-' + t).classList.remove('tab-active');
+  });
+  document.getElementById('view-' + tab).classList.remove('hidden');
+  document.getElementById('tab-' + tab).classList.add('tab-active');
+}
+
+function renderAll() {
+  renderDashboard();
+  renderCalendar();
+  renderMembers();
+  renderInventory();
+  renderPrograms();
+}
+
+// 1. 대시보드 렌더링
+function renderDashboard() {
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const monthStr = todayStr.slice(0, 7);
+
+  const todayRes = db.Reservations.filter(r => String(r.date).slice(0, 10) === todayStr && r.status !== '취소');
+  const todayDone = todayRes.filter(r => r.status === '관리완료');
+  const monthSales = db.History
+    .filter(h => String(h.date).slice(0, 7) === monthStr)
+    .reduce((sum, h) => sum + (Number(h.amount) || 0), 0);
+  const lowStocks = db.Inventory.filter(i => Number(i.stock) <= Number(i.minStock));
+
+  document.getElementById('stat-todayRes').textContent = todayRes.length + '건';
+  document.getElementById('stat-todayDone').textContent = todayDone.length + '건';
+  document.getElementById('stat-monthSales').textContent = monthSales.toLocaleString() + '원';
+  document.getElementById('stat-lowStock').textContent = lowStocks.length + '품목';
+
+  const timelineEl = document.getElementById('todayTimeline');
+  if (todayRes.length === 0) {
+    timelineEl.innerHTML = '<p class="text-stone-400 py-6 text-center">오늘 예정된 예약이 없습니다.</p>';
+  } else {
+    todayRes.sort((a, b) => a.time.localeCompare(b.time));
+    timelineEl.innerHTML = todayRes.map(r => `
+      <div class="p-3 rounded-lg border border-[#EAE3D9] flex justify-between items-center">
+        <div>
+          <span class="font-bold text-[#8C6D53] mr-2">${r.time}</span>
+          <span class="font-semibold">${r.memberName}</span>
+          <span class="text-xs text-stone-500 ml-1">(${r.programName})</span>
+          ${r.memo ? `<p class="text-xs text-stone-500 mt-1">메모: ${r.memo}</p>` : ''}
+        </div>
+        <div>
+          ${r.status === '관리완료'
+            ? '<span class="text-xs px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium">관리완료</span>'
+            : `<button onclick="openCompleteModal('${r.id}')" class="text-xs px-2.5 py-1.5 rounded-lg bg-[#8C6D53] text-white">관리완료 처리</button>`
+          }
+        </div>
+      </div>
+    `).join('');
+  }
+
+  const lowEl = document.getElementById('lowStockList');
+  lowEl.innerHTML = lowStocks.length === 0
+    ? '<p class="text-stone-400 py-6 text-center">부족한 재고가 없습니다.</p>'
+    : lowStocks.map(i => `
+      <div class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex justify-between items-center">
+        <span><b>[${i.category}]</b> ${i.name}</span>
+        <span class="text-rose-700 font-bold">잔여 ${i.stock}${i.unit} (안전재고 ${i.minStock})</span>
+      </div>
+    `).join('');
+}
+
+// 2. 캘린더 렌더링
+function changeMonth(diff) {
+  currentCalDate.setMonth(currentCalDate.getMonth() + diff);
+  renderCalendar();
+}
+
+function renderCalendar() {
+  const year = currentCalDate.getFullYear();
+  const month = currentCalDate.getMonth();
+  document.getElementById('calMonthTitle').textContent = `${year}년 ${month + 1}월`;
+
+  const firstDay = new Date(year, month, 1).getDay();
+  const lastDate = new Date(year, month + 1, 0).getDate();
+  const grid = document.getElementById('calendarGrid');
+  let html = '';
+
+  for (let i = 0; i < firstDay; i++) html += '<div class="h-28 bg-stone-50/50 rounded-lg"></div>';
+
+  for (let d = 1; d <= lastDate; d++) {
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dayRes = db.Reservations.filter(r => String(r.date).slice(0, 10) === dateStr);
+    dayRes.sort((a, b) => a.time.localeCompare(b.time));
+
+    html += `
+      <div class="h-28 border border-[#EAE3D9] rounded-lg p-1.5 flex flex-col overflow-y-auto bg-white">
+        <div class="flex justify-between items-center mb-1">
+          <span class="text-xs font-semibold">${d}</span>
+          <button onclick="openResModal('${dateStr}')" class="text-[10px] text-stone-400 hover:text-[#8C6D53]">+추가</button>
+        </div>
+        <div class="space-y-1">
+          ${dayRes.map(r => {
+            const color = r.status === '관리완료' ? 'bg-emerald-100 text-emerald-800' : (r.status === '취소' ? 'bg-stone-200 text-stone-500 line-through' : 'bg-amber-100 text-amber-900');
+            return `<div onclick="openResAction('${r.id}')" class="text-[11px] px-1.5 py-0.5 rounded cursor-pointer truncate ${color}">${r.time} ${r.memberName}</div>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+  grid.innerHTML = html;
+}
+
+// 3. 회원 및 관리 차트 렌더링
+function renderMembers() {
+  const q = document.getElementById('memberSearch').value.toLowerCase();
+  const filtered = db.Members.filter(m => m.name.toLowerCase().includes(q) || String(m.phone).includes(q));
+  document.getElementById('memberCount').textContent = filtered.length;
+
+  document.getElementById('memberList').innerHTML = filtered.map(m => `
+    <div onclick="selectMember('${m.id}')" class="p-3 rounded-lg border cursor-pointer transition ${selectedMemberId === m.id ? 'border-[#8C6D53] bg-[#FAF6F0]' : 'border-[#EAE3D9] hover:bg-stone-50'}">
+      <div class="flex justify-between items-center">
+        <span class="font-bold">${m.name}</span>
+        <span class="text-xs px-2 py-0.5 rounded bg-stone-100">${m.grade || '일반'}</span>
+      </div>
+      <p class="text-xs text-stone-500 mt-1">${m.phone} · 잔여횟수: <b class="text-[#8C6D53]">${m.remainCount || 0}회</b></p>
+    </div>
+  `).join('');
+
+  if (selectedMemberId) selectMember(selectedMemberId);
+}
+
+function selectMember(id) {
+  selectedMemberId = id;
+  const m = db.Members.find(x => String(x.id) === String(id));
+  if (!m) return;
+
+  const histories = db.History.filter(h => String(h.memberId) === String(id)).reverse();
+  const panel = document.getElementById('memberDetailPanel');
+
+  panel.innerHTML = `
+    <div class="flex justify-between items-start border-b border-[#EAE3D9] pb-4 mb-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-xl font-bold text-[#5C4938]">${m.name}</h2>
+          <span class="text-xs px-2 py-0.5 rounded bg-[#8C6D53] text-white">${m.grade || '일반'}</span>
+          <span class="text-xs px-2 py-0.5 rounded bg-stone-100">${m.skinType || '피부타입 미입력'}</span>
+        </div>
+        <p class="text-sm text-stone-500 mt-1">연락처: ${m.phone} | 생년월일: ${m.birth || '-'}</p>
+        ${m.allergy ? `<p class="mt-2 text-xs px-2.5 py-1 rounded bg-rose-50 text-rose-700 border border-rose-200 inline-block">⚠️ 주의/알레르기: ${m.allergy}</p>` : ''}
+      </div>
+      <button onclick="openMemberModal('${m.id}')" class="text-xs px-3 py-1.5 border rounded-lg hover:bg-stone-50">정보 수정</button>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mb-5 bg-[#FAF8F5] p-3.5 rounded-xl border border-[#EAE3D9]">
+      <div>
+        <p class="text-xs text-stone-500">보유 관리권</p>
+        <p class="font-bold text-sm mt-0.5">${m.ticketName || '보유 관리권 없음'}</p>
+      </div>
+      <div>
+        <p class="text-xs text-stone-500">잔여 횟수</p>
+        <p class="font-bold text-lg text-[#8C6D53]">${m.remainCount || 0}회</p>
+      </div>
+    </div>
+
+    <div class="flex justify-between items-center mb-3">
+      <h3 class="font-bold text-sm text-[#5C4938]">누적 관리 히스토리 (${histories.length}건)</h3>
+      <button onclick="openManualHistoryModal('${m.id}')" class="text-xs btn-primary px-3 py-1.5 rounded-lg">+ 수기 차트 기록</button>
+    </div>
+
+    <div class="space-y-2.5 max-h-[360px] overflow-y-auto">
+      ${histories.length === 0 ? '<p class="text-xs text-stone-400 py-8 text-center">누적된 관리 기록이 없습니다.</p>' : histories.map(h => `
+        <div class="p-3 rounded-lg border border-[#EAE3D9] text-sm">
+          <div class="flex justify-between font-semibold">
+            <span>${String(h.date).slice(0,10)} · ${h.programName}</span>
+            <span class="text-[#8C6D53]">${h.payType} (${Number(h.amount).toLocaleString()}원)</span>
+          </div>
+          ${h.skinNote ? `<p class="text-xs text-stone-600 mt-1"><b>피부상태/메모:</b> ${h.skinNote}</p>` : ''}
+          ${h.recipe ? `<p class="text-xs text-stone-600"><b>아로마/사용제품:</b> ${h.recipe}</p>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// 4. 재고 관리 렌더링
+function renderInventory() {
+  document.getElementById('inventoryTable').innerHTML = db.Inventory.map(i => {
+    const isLow = Number(i.stock) <= Number(i.minStock);
+    return `
+      <tr>
+        <td class="p-3">${i.category}</td>
+        <td class="p-3 font-medium">${i.name}</td>
+        <td class="p-3 font-bold">${i.stock} ${i.unit}</td>
+        <td class="p-3 text-stone-500">${i.minStock} ${i.unit}</td>
+        <td class="p-3">${isLow ? '<span class="px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-700 font-bold">부족</span>' : '<span class="px-2 py-0.5 text-xs rounded bg-emerald-100 text-emerald-700">정상</span>'}</td>
+        <td class="p-3 flex gap-1">
+          <button onclick="adjustStock('${i.id}', 1)" class="px-2 py-1 border rounded text-xs">+1</button>
+          <button onclick="adjustStock('${i.id}', -1)" class="px-2 py-1 border rounded text-xs">-1</button>
+          <button onclick="deleteItem('Inventory', '${i.id}')" class="px-2 py-1 text-rose-500 text-xs">삭제</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+async function adjustStock(id, delta) {
+  const item = db.Inventory.find(x => String(x.id) === String(id));
+  if (!item) return;
+  item.stock = Math.max(0, Number(item.stock) + delta);
+  await apiPost({ action: 'update', sheetName: 'Inventory', item });
+}
+
+// 5. 프로그램 렌더링
+function renderPrograms() {
+  document.getElementById('programTable').innerHTML = db.Programs.map(p => `
+    <tr>
+      <td class="p-3 font-medium">${p.name}</td>
+      <td class="p-3">${p.duration}분</td>
+      <td class="p-3">${Number(p.singlePrice).toLocaleString()}원</td>
+      <td class="p-3">${p.packageCount}회 / ${Number(p.packagePrice).toLocaleString()}원</td>
+      <td class="p-3"><button onclick="deleteItem('Programs', '${p.id}')" class="text-rose-500 text-xs">삭제</button></td>
+    </tr>
+  `).join('');
+}
+
+async function deleteItem(sheetName, id) {
+  if (!confirm('정말 삭제하시겠습니까?')) return;
+  await apiPost({ action: 'delete', sheetName, id });
+}
+
+// 모달 제어 유틸리티
+function showModal(html) {
+  document.getElementById('modalContent').innerHTML = html;
+  document.getElementById('modalBackdrop').classList.remove('hidden');
+}
+function closeModal() {
+  document.getElementById('modalBackdrop').classList.add('hidden');
+}
+
+// 회원 등록/수정 모달
+function openMemberModal(id = null) {
+  const m = id ? db.Members.find(x => String(x.id) === String(id)) : {};
+  showModal(`
+    <h3 class="font-bold text-lg mb-4">${id ? '회원 정보 수정' : '신규 회원 등록'}</h3>
+    <div class="space-y-3 text-sm">
+      <input id="m-name" value="${m.name || ''}" placeholder="이름 *" class="w-full border p-2 rounded">
+      <input id="m-phone" value="${m.phone || ''}" placeholder="연락처 (010-0000-0000) *" class="w-full border p-2 rounded">
+      <div class="grid grid-cols-2 gap-2">
+        <select id="m-grade" class="border p-2 rounded">
+          <option value="신규" ${m.grade==='신규'?'selected':''}>신규</option>
+          <option value="일반" ${m.grade==='일반'?'selected':''}>일반</option>
+          <option value="VIP" ${m.grade==='VIP'?'selected':''}>VIP</option>
+        </select>
+        <input id="m-skin" value="${m.skinType || ''}" placeholder="피부타입 (예: 건성/민감)" class="border p-2 rounded">
+      </div>
+      <input id="m-allergy" value="${m.allergy || ''}" placeholder="알레르기/주의사항 (임신, 특정 오일 등)" class="w-full border p-2 rounded">
+      <div class="grid grid-cols-3 gap-2">
+        <input id="m-ticket" value="${m.ticketName || ''}" placeholder="보유 관리권명" class="col-span-2 border p-2 rounded">
+        <input id="m-count" type="number" value="${m.remainCount || 0}" placeholder="잔여횟수" class="border p-2 rounded">
+      </div>
+      <div class="flex justify-end gap-2 pt-3">
+        <button onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+        <button onclick="saveMember('${id || ''}')" class="btn-primary px-4 py-2 rounded">저장</button>
+      </div>
+    </div>
+  `);
+}
+
+async function saveMember(id) {
+  const item = {
+    id: id || 'M' + Date.now(),
+    name: document.getElementById('m-name').value,
+    phone: document.getElementById('m-phone').value,
+    birth: '',
+    grade: document.getElementById('m-grade').value,
+    skinType: document.getElementById('m-skin').value,
+    allergy: document.getElementById('m-allergy').value,
+    ticketName: document.getElementById('m-ticket').value,
+    remainCount: Number(document.getElementById('m-count').value) || 0,
+    remainAmount: 0,
+    memo: '',
+    createdAt: new Date().toISOString().slice(0, 10)
+  };
+  if (!item.name) return alert('이름을 입력하세요.');
+  closeModal();
+  await apiPost({ action: id ? 'update' : 'add', sheetName: 'Members', item });
+}
+
+// 예약 등록 모달
+function openResModal(defaultDate = '') {
+  const today = defaultDate || new Date().toISOString().slice(0, 10);
+  const memberOpts = db.Members.map(m => `<option value="${m.id}">${m.name} (${m.phone})</option>`).join('');
+  const progOpts = db.Programs.map(p => `<option value="${p.name}">${p.name} (${p.duration}분)</option>`).join('');
+
+  showModal(`
+    <h3 class="font-bold text-lg mb-4">새 예약 등록</h3>
+    <div class="space-y-3 text-sm">
+      <select id="r-memberSelect" onchange="fillMemberInput()" class="w-full border p-2 rounded">
+        <option value="">-- 기존 회원 선택 (또는 아래 직접 입력) --</option>
+        ${memberOpts}
+      </select>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="r-name" placeholder="고객명 *" class="border p-2 rounded">
+        <input id="r-phone" placeholder="연락처" class="border p-2 rounded">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="r-date" type="date" value="${today}" class="border p-2 rounded">
+        <input id="r-time" type="time" value="14:00" class="border p-2 rounded">
+      </div>
+      <select id="r-prog" class="w-full border p-2 rounded">${progOpts}</select>
+      <input id="r-memo" placeholder="예약 요청사항 / 특이사항" class="w-full border p-2 rounded">
+      <div class="flex justify-end gap-2 pt-3">
+        <button onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+        <button onclick="saveRes()" class="btn-primary px-4 py-2 rounded">예약 등록</button>
+      </div>
+    </div>
+  `);
+}
+
+function fillMemberInput() {
+  const id = document.getElementById('r-memberSelect').value;
+  const m = db.Members.find(x => String(x.id) === String(id));
+  if (m) {
+    document.getElementById('r-name').value = m.name;
+    document.getElementById('r-phone').value = m.phone;
+  }
+}
+
+async function saveRes() {
+  const item = {
+    id: 'R' + Date.now(),
+    memberId: document.getElementById('r-memberSelect').value,
+    memberName: document.getElementById('r-name').value,
+    phone: document.getElementById('r-phone').value,
+    date: document.getElementById('r-date').value,
+    time: document.getElementById('r-time').value,
+    duration: 60,
+    programName: document.getElementById('r-prog').value,
+    status: '예약확정',
+    memo: document.getElementById('r-memo').value
+  };
+  if (!item.memberName) return alert('고객명을 입력하세요.');
+  closeModal();
+  await apiPost({ action: 'add', sheetName: 'Reservations', item });
+}
+
+// 캘린더 예약 클릭 액션 & 관리완료 차감 처리
+function openResAction(resId) {
+  const r = db.Reservations.find(x => String(x.id) === String(resId));
+  if (!r) return;
+  showModal(`
+    <h3 class="font-bold text-lg mb-2">${r.memberName}님 예약 관리</h3>
+    <p class="text-sm text-stone-600 mb-4">${String(r.date).slice(0,10)} ${r.time} · ${r.programName} (${r.status})</p>
+    <div class="flex flex-col gap-2 text-sm">
+      ${r.status !== '관리완료' ? `<button onclick="openCompleteModal('${r.id}')" class="btn-primary py-2.5 rounded font-semibold">✓ 관리완료 및 차트·차감 기록</button>` : ''}
+      <button onclick="deleteItem('Reservations', '${r.id}'); closeModal();" class="border border-rose-300 text-rose-600 py-2 rounded">예약 삭제</button>
+      <button onclick="closeModal()" class="border py-2 rounded">닫기</button>
+    </div>
+  `);
+}
+
+function openCompleteModal(resId) {
+  const r = db.Reservations.find(x => String(x.id) === String(resId));
+  const prog = db.Programs.find(p => p.name === r.programName);
+  const defaultPrice = prog ? prog.singlePrice : 0;
+
+  showModal(`
+    <h3 class="font-bold text-lg mb-3">관리 완료 및 차트 기록</h3>
+    <p class="text-xs text-stone-500 mb-3">${r.memberName} · ${r.programName}</p>
+    <div class="space-y-3 text-sm">
+      <select id="c-payType" class="w-full border p-2 rounded">
+        <option value="티켓차감">보유 횟수권 1회 차감</option>
+        <option value="카드결제">단건 카드결제</option>
+        <option value="현금/이체">단건 현금/계좌이체</option>
+      </select>
+      <input id="c-amount" type="number" value="${defaultPrice}" placeholder="결제 금액 (티켓차감 시 0원 가능)" class="w-full border p-2 rounded">
+      <input id="c-skinNote" placeholder="당일 피부 컨디션 및 특이사항" class="w-full border p-2 rounded">
+      <input id="c-recipe" placeholder="사용 제품 / 아로마 블렌딩 레시피" class="w-full border p-2 rounded">
+      <div class="flex justify-end gap-2 pt-3">
+        <button onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+        <button onclick="submitComplete('${r.id}')" class="btn-primary px-4 py-2 rounded">완료 확정</button>
+      </div>
+    </div>
+  `);
+}
+
+async function submitComplete(resId) {
+  const r = db.Reservations.find(x => String(x.id) === String(resId));
+  const payType = document.getElementById('c-payType').value;
+  const historyItem = {
+    id: 'H' + Date.now(),
+    memberId: r.memberId,
+    memberName: r.memberName,
+    date: String(r.date).slice(0, 10),
+    programName: r.programName,
+    payType,
+    amount: Number(document.getElementById('c-amount').value) || 0,
+    skinNote: document.getElementById('c-skinNote').value,
+    recipe: document.getElementById('c-recipe').value,
+    nextDate: ''
+  };
+  closeModal();
+  await apiPost({
+    action: 'completeSession',
+    sheetName: 'Reservations',
+    reservation: r,
+    historyItem,
+    deductTicket: payType === '티켓차감'
+  });
+}
+
+// 재고 & 프로그램 추가 모달
+function openInvModal() {
+  showModal(`
+    <h3 class="font-bold text-lg mb-4">재고 품목 추가</h3>
+    <div class="space-y-3 text-sm">
+      <select id="i-cat" class="w-full border p-2 rounded">
+        <option value="시술소모품">시술소모품/원료</option>
+        <option value="판매제품">판매용 홈케어</option>
+      </select>
+      <input id="i-name" placeholder="품목명 *" class="w-full border p-2 rounded">
+      <div class="grid grid-cols-3 gap-2">
+        <input id="i-stock" type="number" placeholder="현재수량" class="border p-2 rounded">
+        <input id="i-min" type="number" placeholder="안전재고" class="border p-2 rounded">
+        <input id="i-unit" value="개" placeholder="단위" class="border p-2 rounded">
+      </div>
+      <div class="flex justify-end gap-2 pt-3">
+        <button onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+        <button onclick="saveInv()" class="btn-primary px-4 py-2 rounded">저장</button>
+      </div>
+    </div>
+  `);
+}
+
+async function saveInv() {
+  const item = {
+    id: 'I' + Date.now(),
+    category: document.getElementById('i-cat').value,
+    name: document.getElementById('i-name').value,
+    stock: Number(document.getElementById('i-stock').value) || 0,
+    minStock: Number(document.getElementById('i-min').value) || 2,
+    unit: document.getElementById('i-unit').value || '개',
+    price: 0,
+    updatedAt: new Date().toISOString().slice(0, 10)
+  };
+  if (!item.name) return alert('품목명을 입력하세요.');
+  closeModal();
+  await apiPost({ action: 'add', sheetName: 'Inventory', item });
+}
+
+function openProgModal() {
+  showModal(`
+    <h3 class="font-bold text-lg mb-4">관리 프로그램 추가</h3>
+    <div class="space-y-3 text-sm">
+      <input id="p-name" placeholder="프로그램명 *" class="w-full border p-2 rounded">
+      <div class="grid grid-cols-2 gap-2">
+        <input id="p-dur" type="number" value="60" placeholder="소요시간(분)" class="border p-2 rounded">
+        <input id="p-price" type="number" placeholder="1회 단가(원)" class="border p-2 rounded">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="p-pCount" type="number" value="10" placeholder="패키지 횟수" class="border p-2 rounded">
+        <input id="p-pPrice" type="number" placeholder="패키지 가격(원)" class="border p-2 rounded">
+      </div>
+      <div class="flex justify-end gap-2 pt-3">
+        <button onclick="closeModal()" class="px-4 py-2 border rounded">취소</button>
+        <button onclick="saveProg()" class="btn-primary px-4 py-2 rounded">저장</button>
+      </div>
+    </div>
+  `);
+}
+
+async function saveProg() {
+  const item = {
+    id: 'P' + Date.now(),
+    name: document.getElementById('p-name').value,
+    duration: Number(document.getElementById('p-dur').value) || 60,
+    singlePrice: Number(document.getElementById('p-price').value) || 0,
+    packageCount: Number(document.getElementById('p-pCount').value) || 10,
+    packagePrice: Number(document.getElementById('p-pPrice').value) || 0
+  };
+  if (!item.name) return alert('프로그램명을 입력하세요.');
+  closeModal();
+  await apiPost({ action: 'add', sheetName: 'Programs', item });
+}
+</script>
+</body>
+</html>
