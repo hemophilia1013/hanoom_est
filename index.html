@@ -503,11 +503,17 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-lg font-bold text-wood-900">관리 프로그램 &amp; 가격표</h3>
-            <p class="text-xs text-wood-500 mt-0.5">소요 시간, 단회/패키지 가격 및 시술 완료 시 자동 차감될 재고 품목을 매핑할 수 있습니다.</p>
+            <p class="text-xs text-wood-500 mt-0.5">소요 시간, 1·3·5·10회 및 추가 회차 가격과 시술 완료 시 자동 차감될 재고 품목을 관리합니다.</p>
           </div>
-          <button onclick="openProgramModal()" class="px-4 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-medium transition self-start sm:self-auto">
-            + 프로그램 추가
-          </button>
+          <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button onclick="openProgramPhotoImportModal()" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              사진으로 일괄 등록
+            </button>
+            <button onclick="openProgramModal()" class="px-4 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-medium transition">
+              + 프로그램 추가
+            </button>
+          </div>
         </div>
         <div id="programListContainer" class="overflow-x-auto"></div>
       </div>
@@ -619,7 +625,7 @@ const SHEET_SCHEMAS = {
   Appointments: ['id','customerId','customerName','customerPhone','date','startTime','duration','programId','programName','status','requestNote'],
   Inventory: ['id','category','name','brand','unit','currentStock','safetyStock','unitPrice','lastUpdated'],
   InventoryLogs: ['id','inventoryId','itemName','type','qty','note','date'],
-  Programs: ['id','name','category','duration','priceSingle','price5','price10','linkedInventoryId','linkedInventoryQty'],
+  Programs: ['id','name','category','duration','priceSingle','price3','price5','price10','customPrices','linkedInventoryId','linkedInventoryQty'],
   Expenses: ['id','date','category','name','amount','note']
 };
 
@@ -712,7 +718,11 @@ function writeObjectsToSheet(sheet, headers, items) {
   sheet.clearContents();
   sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
   if (!items || items.length === 0) return;
-  const rows = items.map(item => headers.map(h => item[h] !== undefined && item[h] !== null ? item[h] : ''));
+  const rows = items.map(item => headers.map(h => {
+    const v = item[h];
+    if (v === undefined || v === null) return '';
+    return typeof v === 'object' ? JSON.stringify(v) : v;
+  }));
   sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
 }
 
@@ -747,11 +757,11 @@ function jsonResponse(obj) {
     function createSampleData() {
       return {
         programs: [
-          { id: 'prg_1', name: '수분 진정 아로마 케어', category: '페이셜', duration: 60, priceSingle: 80000, price5: 370000, price10: 700000, linkedInventoryId: 'inv_1', linkedInventoryQty: 1 },
-          { id: 'prg_2', name: '윤곽 리프팅 테라피', category: '페이셜', duration: 90, priceSingle: 120000, price5: 550000, price10: 1050000, linkedInventoryId: 'inv_2', linkedInventoryQty: 1 },
-          { id: 'prg_3', name: '트러블 압출 & 진정 관리', category: '문제성', duration: 60, priceSingle: 90000, price5: 420000, price10: 800000, linkedInventoryId: 'inv_3', linkedInventoryQty: 1 },
-          { id: 'prg_4', name: '등/어깨 아로마 릴랙싱', category: '바디', duration: 60, priceSingle: 85000, price5: 400000, price10: 750000, linkedInventoryId: 'inv_4', linkedInventoryQty: 1 },
-          { id: 'prg_5', name: '웨딩 스페셜 올인원 케어', category: '스페셜', duration: 120, priceSingle: 180000, price5: 850000, price10: 1600000, linkedInventoryId: 'inv_1', linkedInventoryQty: 1 },
+          { id: 'prg_1', name: '수분 진정 아로마 케어', category: '페이셜', duration: 60, priceSingle: 80000, price3: 230000, price5: 370000, price10: 700000, customPrices: [], linkedInventoryId: 'inv_1', linkedInventoryQty: 1 },
+          { id: 'prg_2', name: '윤곽 리프팅 테라피', category: '페이셜', duration: 90, priceSingle: 120000, price3: 340000, price5: 550000, price10: 1050000, customPrices: [], linkedInventoryId: 'inv_2', linkedInventoryQty: 1 },
+          { id: 'prg_3', name: '트러블 압출 & 진정 관리', category: '문제성', duration: 60, priceSingle: 90000, price3: 255000, price5: 420000, price10: 800000, customPrices: [], linkedInventoryId: 'inv_3', linkedInventoryQty: 1 },
+          { id: 'prg_4', name: '등/어깨 아로마 릴랙싱', category: '바디', duration: 60, priceSingle: 85000, price3: 245000, price5: 400000, price10: 750000, customPrices: [], linkedInventoryId: 'inv_4', linkedInventoryQty: 1 },
+          { id: 'prg_5', name: '웨딩 스페셜 올인원 케어', category: '스페셜', duration: 120, priceSingle: 180000, price3: 520000, price5: 850000, price10: 1600000, customPrices: [], linkedInventoryId: 'inv_1', linkedInventoryQty: 1 },
         ],
         customers: [
           {
@@ -1059,6 +1069,14 @@ function jsonResponse(obj) {
             // Merge safely
             ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses'].forEach(k => {
               if (Array.isArray(json.data[k])) state[k] = json.data[k];
+            });
+            // Parse customPrices JSON string from Google Sheets if needed
+            state.programs = (state.programs || []).map(p => {
+              let cp = p.customPrices;
+              if (typeof cp === 'string' && cp.trim()) {
+                try { cp = JSON.parse(cp); } catch (e) { cp = []; }
+              }
+              return { ...p, price3: Number(p.price3) || 0, customPrices: Array.isArray(cp) ? cp : [] };
             });
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             const nowStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
@@ -4184,6 +4202,16 @@ function jsonResponse(obj) {
     /*************************************************************************
      * 9. SETTINGS & PROGRAM PRICE LIST VIEW
      *************************************************************************/
+    function normalizeProgramName(name) {
+      return String(name || '').replace(/\s+/g, '').toLowerCase();
+    }
+
+    function isDuplicateProgramName(name, excludeId = '') {
+      const target = normalizeProgramName(name);
+      if (!target) return false;
+      return state.programs.some(p => p.id !== excludeId && normalizeProgramName(p.name) === target);
+    }
+
     function renderSettingsView() {
       const gasInput = document.getElementById('gasUrlInput');
       if (gasInput) gasInput.value = getGasUrl();
@@ -4202,13 +4230,15 @@ function jsonResponse(obj) {
       container.innerHTML = `
         <table class="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
-            <tr class="border-b border-cream-200 text-wood-500 text-xs">
+            <tr class="border-b border-cream-200 text-wood-500 text-xs whitespace-nowrap">
               <th class="py-2.5 px-3">카테고리</th>
               <th class="py-2.5 px-3">프로그램명</th>
               <th class="py-2.5 px-3">소요시간</th>
-              <th class="py-2.5 px-3">단회</th>
-              <th class="py-2.5 px-3">5회권</th>
-              <th class="py-2.5 px-3">10회권</th>
+              <th class="py-2.5 px-3">1회</th>
+              <th class="py-2.5 px-3">3회</th>
+              <th class="py-2.5 px-3">5회</th>
+              <th class="py-2.5 px-3">10회</th>
+              <th class="py-2.5 px-3">추가 회차</th>
               <th class="py-2.5 px-3">연동 재고</th>
               <th class="py-2.5 px-3 text-right">관리</th>
             </tr>
@@ -4216,15 +4246,21 @@ function jsonResponse(obj) {
           <tbody class="divide-y divide-cream-200">
             ${state.programs.map(p => {
               const inv = p.linkedInventoryId ? state.inventory.find(i => i.id === p.linkedInventoryId) : null;
+              const customList = Array.isArray(p.customPrices) ? p.customPrices : [];
+              const customHtml = customList.length > 0
+                ? customList.map(cp => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded-md bg-sage-50 border border-sage-100 text-sage-700 text-[11px] font-medium whitespace-nowrap">${cp.label}: ${formatCurrency(cp.price)}</span>`).join('')
+                : '<span class="text-wood-300">-</span>';
               return `
                 <tr class="hover:bg-cream-50">
-                  <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-lg bg-cream-200 text-wood-700 text-[11px] font-semibold">${p.category}</span></td>
-                  <td class="py-3 px-3 font-bold text-wood-900">${p.name}</td>
-                  <td class="py-3 px-3 text-wood-600">${p.duration}분</td>
-                  <td class="py-3 px-3 font-semibold">${formatCurrency(p.priceSingle)}</td>
-                  <td class="py-3 px-3 text-wood-600">${formatCurrency(p.price5)}</td>
-                  <td class="py-3 px-3 text-wood-600">${formatCurrency(p.price10)}</td>
-                  <td class="py-3 px-3 text-xs text-sage-700">${inv ? `${inv.name} (-${p.linkedInventoryQty || 1})` : '-'}</td>
+                  <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-lg bg-cream-200 text-wood-700 text-[11px] font-semibold whitespace-nowrap">${p.category}</span></td>
+                  <td class="py-3 px-3 font-bold text-wood-900 min-w-[140px]">${p.name}</td>
+                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${p.duration}분</td>
+                  <td class="py-3 px-3 font-semibold whitespace-nowrap">${formatCurrency(p.priceSingle)}</td>
+                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price3) > 0 ? formatCurrency(p.price3) : '-'}</td>
+                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price5) > 0 ? formatCurrency(p.price5) : '-'}</td>
+                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price10) > 0 ? formatCurrency(p.price10) : '-'}</td>
+                  <td class="py-3 px-3 text-xs">${customHtml}</td>
+                  <td class="py-3 px-3 text-xs text-sage-700 whitespace-nowrap">${inv ? `${inv.name} (-${p.linkedInventoryQty || 1})` : '-'}</td>
                   <td class="py-3 px-3 text-right whitespace-nowrap">
                     <button onclick="openProgramModal('${p.id}')" class="text-wood-600 hover:underline mr-2 font-medium">수정</button>
                     <button onclick="deleteProgram('${p.id}')" class="text-rose-600 hover:underline font-medium">삭제</button>
@@ -4241,6 +4277,7 @@ function jsonResponse(obj) {
       const p = editId ? state.programs.find(x => x.id === editId) : null;
       const invOptions = `<option value="">연동 안 함</option>` +
         state.inventory.map(i => `<option value="${i.id}" ${p && p.linkedInventoryId === i.id ? 'selected' : ''}>${i.name} (${i.category})</option>`).join('');
+      const customList = p && Array.isArray(p.customPrices) ? p.customPrices : [];
 
       openModal(`
         <form onsubmit="saveProgram(event, '${editId || ''}')" class="p-6 space-y-4">
@@ -4262,20 +4299,36 @@ function jsonResponse(obj) {
             <label class="block text-xs font-semibold text-wood-700 mb-1">프로그램명 *</label>
             <input id="prgName" value="${p ? p.name : ''}" required placeholder="예: 수분 진정 아로마 케어" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">단회 가격</label>
-              <input id="prgP1" type="number" value="${p ? p.priceSingle : 80000}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-wood-700 mb-1">1회 가격 *</label>
+              <input id="prgP1" type="number" min="0" value="${p ? p.priceSingle : 80000}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">3회 가격</label>
+              <input id="prgP3" type="number" min="0" value="${p ? (p.price3 || 0) : 230000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">5회 가격</label>
-              <input id="prgP5" type="number" value="${p ? p.price5 : 370000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="prgP5" type="number" min="0" value="${p ? (p.price5 || 0) : 370000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">10회 가격</label>
-              <input id="prgP10" type="number" value="${p ? p.price10 : 700000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="prgP10" type="number" min="0" value="${p ? (p.price10 || 0) : 700000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
+
+          <!-- Dynamic Custom Price Tiers -->
+          <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-wood-800">추가 회차 / 패키지 가격 (선택)</label>
+              <button type="button" onclick="addProgramCustomPriceRow()" class="px-2.5 py-1 rounded-lg bg-white border border-cream-300 hover:bg-cream-100 text-[11px] font-semibold text-wood-700 transition">+ 회차 추가</button>
+            </div>
+            <div id="prgCustomPricesList" class="space-y-2">
+              ${customList.length === 0 ? `<p class="text-[11px] text-wood-400">예: 2회, 7회, 20회, 1회 체험가 등 원하는 회차 가격을 자유롭게 추가할 수 있습니다.</p>` : ''}
+            </div>
+          </div>
+
           <div class="grid grid-cols-3 gap-3">
             <div class="col-span-2">
               <label class="block text-xs font-semibold text-wood-700 mb-1">시술 완료 시 자동 차감 재고 (선택)</label>
@@ -4292,18 +4345,51 @@ function jsonResponse(obj) {
           </div>
         </form>
       `);
+
+      customList.forEach(cp => addProgramCustomPriceRow(cp.label, cp.price));
+    }
+
+    function addProgramCustomPriceRow(label = '', price = '') {
+      const container = document.getElementById('prgCustomPricesList');
+      if (!container) return;
+      const hint = container.querySelector('p');
+      if (hint) hint.remove();
+
+      const row = document.createElement('div');
+      row.className = 'prg-custom-row flex items-center gap-2';
+      row.innerHTML = `
+        <input type="text" value="${String(label).replace(/"/g, '&quot;')}" placeholder="회차/명칭 (예: 20회)" class="prg-cp-label w-1/2 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+        <input type="number" min="0" value="${price}" placeholder="가격 (원)" class="prg-cp-price w-1/2 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs font-semibold outline-none" />
+        <button type="button" onclick="this.parentElement.remove()" class="p-1.5 text-wood-400 hover:text-rose-600 text-base leading-none" title="삭제">&times;</button>
+      `;
+      container.appendChild(row);
     }
 
     function saveProgram(e, editId) {
       e.preventDefault();
+      const name = document.getElementById('prgName').value.trim();
+      if (isDuplicateProgramName(name, editId || '')) {
+        showToast('이미 동일한 이름의 관리 프로그램이 존재하여 입력하지 않았습니다.', 'info');
+        return;
+      }
+
+      const customPrices = [];
+      document.querySelectorAll('#prgCustomPricesList .prg-custom-row').forEach(row => {
+        const label = row.querySelector('.prg-cp-label')?.value.trim();
+        const price = Number(row.querySelector('.prg-cp-price')?.value) || 0;
+        if (label) customPrices.push({ label, price });
+      });
+
       const payload = {
         id: editId || genId('prg'),
         category: document.getElementById('prgCat').value.trim(),
-        name: document.getElementById('prgName').value.trim(),
+        name,
         duration: Number(document.getElementById('prgDur').value) || 60,
         priceSingle: Number(document.getElementById('prgP1').value) || 0,
+        price3: Number(document.getElementById('prgP3').value) || 0,
         price5: Number(document.getElementById('prgP5').value) || 0,
         price10: Number(document.getElementById('prgP10').value) || 0,
+        customPrices,
         linkedInventoryId: document.getElementById('prgInvId').value || '',
         linkedInventoryQty: Number(document.getElementById('prgInvQty').value) || 1
       };
@@ -4326,6 +4412,315 @@ function jsonResponse(obj) {
         renderSettingsView();
         showToast('프로그램이 삭제되었습니다.', 'info');
       });
+    }
+
+    /*************************************************************************
+     * 9-A. AI PHOTO IMPORT FOR PROGRAMS (MENU / PRICE LIST OCR)
+     *************************************************************************/
+    let programPhotoImportState = {
+      base64: '',
+      mimeType: 'image/jpeg',
+      items: []
+    };
+
+    function openProgramPhotoImportModal() {
+      programPhotoImportState = { base64: '', mimeType: 'image/jpeg', items: [] };
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">사진으로 관리 프로그램 일괄 등록 (AI)</h3>
+              <p class="text-xs text-wood-500 mt-0.5">샵 메뉴판·가격표 사진을 올리면 프로그램명과 1·3·5·10회(및 기타 회차) 가격을 자동 입력합니다.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+            <div>
+              <label class="block text-[11px] font-semibold text-wood-600 mb-1">기본 카테고리 (미표기 시)</label>
+              <input id="prgPhotoDefaultCat" value="페이셜" placeholder="예: 페이셜, 바디" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-wood-600 mb-1">기본 소요시간 (분, 미표기 시)</label>
+              <input id="prgPhotoDefaultDur" type="number" step="10" value="60" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="block text-xs font-bold text-wood-800">1. 프로그램 가격표 사진 촬영 또는 선택</label>
+            <label class="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-wood-300 bg-cream-50 hover:bg-cream-100 cursor-pointer transition text-center">
+              <svg class="w-8 h-8 text-wood-500 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+              <span class="text-xs font-bold text-wood-800">클릭하여 메뉴판 사진 촬영 또는 앨범에서 선택</span>
+              <span class="text-[11px] text-wood-500 mt-0.5">JPG, PNG 지원 · 프로그램명과 회차별 가격이 잘 보이게 찍어주세요</span>
+              <input id="prgPhotoInput" type="file" accept="image/*" onchange="onProgramPhotoSelected(event)" class="hidden" />
+            </label>
+            <div id="prgPhotoPreviewWrap" class="hidden space-y-2.5">
+              <img id="prgPhotoPreviewImg" class="w-full max-h-48 object-contain rounded-xl border border-cream-300 bg-stone-50" alt="업로드된 가격표 미리보기" />
+              <button type="button" id="btnAnalyzePrgPhoto" onclick="analyzeProgramPhoto()" class="w-full py-3 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold transition shadow-sm flex items-center justify-center gap-2">
+                <span>AI로 프로그램명 · 회차별 가격 자동 읽기</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="prgPhotoResultsWrap" class="hidden space-y-3 pt-2 border-t border-cream-200">
+            <div class="flex items-center justify-between">
+              <span id="prgPhotoCountLabel" class="text-xs font-bold text-wood-900">인식된 프로그램 (0건)</span>
+              <button type="button" onclick="toggleProgramPhotoAll()" class="text-xs text-wood-600 hover:underline font-medium">전체 선택/해제</button>
+            </div>
+            <div id="prgPhotoItemsList" class="space-y-2.5 max-h-64 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-2 border-t border-cream-200">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
+            <button type="button" id="btnSavePrgPhotoImported" onclick="savePhotoImportedPrograms()" disabled class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 disabled:opacity-40 text-white text-sm font-bold transition">선택 프로그램 일괄 등록</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function onProgramPhotoSelected(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageToBase64(file);
+        programPhotoImportState.base64 = compressed.base64;
+        programPhotoImportState.mimeType = compressed.mimeType;
+        programPhotoImportState.items = [];
+
+        document.getElementById('prgPhotoPreviewImg').src = compressed.dataUrl;
+        document.getElementById('prgPhotoPreviewWrap').classList.remove('hidden');
+        document.getElementById('prgPhotoResultsWrap').classList.add('hidden');
+        document.getElementById('btnSavePrgPhotoImported').disabled = true;
+      } catch (err) {
+        showToast(err.message || '사진을 불러오는 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    async function analyzeProgramPhoto() {
+      if (!programPhotoImportState.base64) {
+        showToast('먼저 가격표 사진을 선택해 주세요.', 'info');
+        return;
+      }
+
+      const defaultCat = document.getElementById('prgPhotoDefaultCat')?.value.trim() || '페이셜';
+      const defaultDur = Number(document.getElementById('prgPhotoDefaultDur')?.value) || 60;
+      const btn = document.getElementById('btnAnalyzePrgPhoto');
+
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>메뉴판의 프로그램과 회차별 가격을 분석 중입니다...</span>`;
+
+      const prompt = `당신은 한국 에스테틱 피부관리샵의 관리 프로그램 메뉴판/가격표 OCR 전문가입니다.
+첨부된 이미지에서 모든 관리 프로그램과 회차별 가격을 빠짐없이 추출하여 JSON 배열로 반환하세요.
+
+[필수 규칙]
+1. category: 이미지 내 섹션 제목(예: 페이셜, 바디, 윤곽, 문제성, 웨딩 등)이 있으면 해당 카테고리를 넣고, 없으면 "${defaultCat}"으로 지정하세요.
+2. name: 관리 프로그램 이름.
+3. duration: 소요 시간(분 단위 정수). 이미지에 시간 표기(예: 60분, 90분, 1시간 30분 -> 90)가 있으면 추출하고, 없으면 ${defaultDur}으로 지정하세요.
+4. priceSingle: 1회(단회/정가) 가격 (원 단위 순수 정수, 없으면 0). 만원 단위 표기(예: 8만원, 8.0)는 원 단위(80000)로 변환하세요.
+5. price3: 3회 가격 (정수, 없으면 0).
+6. price5: 5회 가격 (정수, 없으면 0).
+7. price10: 10회 가격 (정수, 없으면 0).
+8. customPrices: 1회/3회/5회/10회 이외의 추가 회차 가격(예: 2회, 4회, 6회, 7회, 12회, 20회, 첫방문가 등)이 표기되어 있으면 [{ "label": "20회", "price": 1200000 }] 형태로 모두 포함하세요. 없으면 빈 배열 []을 반환하세요.`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: programPhotoImportState.mimeType, data: programPhotoImportState.base64 } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                category: { type: 'STRING' },
+                name: { type: 'STRING' },
+                duration: { type: 'NUMBER' },
+                priceSingle: { type: 'NUMBER' },
+                price3: { type: 'NUMBER' },
+                price5: { type: 'NUMBER' },
+                price10: { type: 'NUMBER' },
+                customPrices: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      label: { type: 'STRING' },
+                      price: { type: 'NUMBER' }
+                    },
+                    required: ['label', 'price']
+                  }
+                }
+              },
+              required: ['name', 'priceSingle']
+            }
+          }
+        }
+      };
+
+      try {
+        const result = await fetchGeminiWithBackoff(payload);
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) throw new Error('이미지에서 관리 프로그램 정보를 추출하지 못했습니다.');
+        const parsed = JSON.parse(text);
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          throw new Error('인식된 프로그램이 없습니다. 글자가 선명한 사진으로 다시 시도해 주세요.');
+        }
+
+        const seen = new Set();
+        programPhotoImportState.items = parsed.map(item => {
+          const cleanName = String(item.name || '').trim();
+          const normKey = normalizeProgramName(cleanName);
+          const isDup = isDuplicateProgramName(cleanName) || seen.has(normKey);
+          if (cleanName) seen.add(normKey);
+          return {
+            selected: !isDup,
+            isDuplicate: isDup,
+            category: String(item.category || '').trim() || defaultCat,
+            name: cleanName,
+            duration: Math.max(10, Math.round(Number(item.duration) || defaultDur)),
+            priceSingle: Math.max(0, Math.round(Number(item.priceSingle) || 0)),
+            price3: Math.max(0, Math.round(Number(item.price3) || 0)),
+            price5: Math.max(0, Math.round(Number(item.price5) || 0)),
+            price10: Math.max(0, Math.round(Number(item.price10) || 0)),
+            customPrices: Array.isArray(item.customPrices)
+              ? item.customPrices.map(cp => ({ label: String(cp.label || '').trim(), price: Math.max(0, Math.round(Number(cp.price) || 0)) })).filter(cp => cp.label)
+              : []
+          };
+        }).filter(i => i.name);
+
+        const dupCount = programPhotoImportState.items.filter(i => i.isDuplicate).length;
+        renderProgramPhotoImportResults();
+        showToast(
+          dupCount > 0
+            ? `${programPhotoImportState.items.length}개 인식 완료 (이미 등록된 동일 프로그램 ${dupCount}건은 자동 제외됨)`
+            : `${programPhotoImportState.items.length}개의 관리 프로그램을 인식했습니다. 확인 후 일괄 등록하세요!`
+        );
+      } catch (err) {
+        const msg = err.message || 'AI 사진 인식에 실패했습니다.';
+        showToast(msg.includes('API key') || msg.includes('403') || msg.includes('400')
+          ? 'API 키 확인 필요: GitHub Pages에서는 [프로그램 & 연동 설정]에 Gemini API 키를 입력해 주세요.'
+          : msg, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>AI로 프로그램명 · 회차별 가격 다시 읽기</span>`;
+      }
+    }
+
+    function renderProgramPhotoImportResults() {
+      const wrap = document.getElementById('prgPhotoResultsWrap');
+      const listEl = document.getElementById('prgPhotoItemsList');
+      const countEl = document.getElementById('prgPhotoCountLabel');
+      const saveBtn = document.getElementById('btnSavePrgPhotoImported');
+
+      wrap.classList.remove('hidden');
+      const selectedCount = programPhotoImportState.items.filter(i => i.selected && !isDuplicateProgramName(i.name)).length;
+      countEl.textContent = `인식된 프로그램 (${selectedCount} / ${programPhotoImportState.items.length}건 선택됨)`;
+      saveBtn.disabled = selectedCount === 0;
+
+      listEl.innerHTML = programPhotoImportState.items.map((item, idx) => {
+        const isDup = isDuplicateProgramName(item.name);
+        return `
+          <div class="p-3 rounded-xl border ${isDup ? 'bg-amber-50/50 border-amber-200 opacity-75' : (item.selected ? 'bg-cream-50 border-cream-300' : 'bg-stone-50 border-stone-200 opacity-60')} space-y-2">
+            <div class="flex items-center gap-2">
+              <input type="checkbox" ${item.selected && !isDup ? 'checked' : ''} ${isDup ? 'disabled' : ''} onchange="updateProgramPhotoField(${idx}, 'selected', this.checked)" class="rounded text-wood-600 shrink-0" />
+              <input value="${item.category.replace(/"/g, '&quot;')}" oninput="updateProgramPhotoField(${idx}, 'category', this.value)" placeholder="분류" class="w-16 px-2 py-1 rounded-lg bg-white border border-cream-300 text-[11px] font-bold text-wood-700 outline-none shrink-0" />
+              <input value="${item.name.replace(/"/g, '&quot;')}" oninput="updateProgramPhotoField(${idx}, 'name', this.value)" placeholder="프로그램명" class="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-white border border-cream-300 text-xs font-bold text-wood-900 outline-none" />
+              <input type="number" step="10" value="${item.duration}" oninput="updateProgramPhotoField(${idx}, 'duration', Number(this.value) || 60)" title="소요시간(분)" class="w-14 px-2 py-1 rounded-lg bg-white border border-cream-300 text-[11px] text-center outline-none shrink-0" />
+              ${isDup ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">이미 등록됨</span>` : ''}
+            </div>
+            <div class="grid grid-cols-4 gap-1.5 pl-6">
+              <div>
+                <label class="block text-[10px] text-wood-500">1회(원)</label>
+                <input type="number" min="0" value="${item.priceSingle}" oninput="updateProgramPhotoField(${idx}, 'priceSingle', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs font-semibold outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-wood-500">3회(원)</label>
+                <input type="number" min="0" value="${item.price3}" oninput="updateProgramPhotoField(${idx}, 'price3', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-wood-500">5회(원)</label>
+                <input type="number" min="0" value="${item.price5}" oninput="updateProgramPhotoField(${idx}, 'price5', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-wood-500">10회(원)</label>
+                <input type="number" min="0" value="${item.price10}" oninput="updateProgramPhotoField(${idx}, 'price10', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+              </div>
+            </div>
+            ${item.customPrices && item.customPrices.length > 0 ? `
+              <div class="pl-6 flex flex-wrap gap-1">
+                ${item.customPrices.map(cp => `<span class="px-2 py-0.5 rounded-md bg-sage-50 border border-sage-100 text-sage-700 text-[10px] font-semibold">추가: ${cp.label} ${formatCurrency(cp.price)}</span>`).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateProgramPhotoField(idx, field, value) {
+      if (!programPhotoImportState.items[idx]) return;
+      programPhotoImportState.items[idx][field] = value;
+      if (field === 'name') {
+        const isDup = isDuplicateProgramName(value);
+        programPhotoImportState.items[idx].isDuplicate = isDup;
+        if (isDup) programPhotoImportState.items[idx].selected = false;
+      }
+      if (field === 'selected') {
+        renderProgramPhotoImportResults();
+      }
+    }
+
+    function toggleProgramPhotoAll() {
+      const selectable = programPhotoImportState.items.filter(i => !isDuplicateProgramName(i.name));
+      const allSelected = selectable.length > 0 && selectable.every(i => i.selected);
+      selectable.forEach(i => { i.selected = !allSelected; });
+      renderProgramPhotoImportResults();
+    }
+
+    function savePhotoImportedPrograms() {
+      const candidates = programPhotoImportState.items.filter(i => i.selected && i.name.trim());
+      if (candidates.length === 0) return;
+
+      let addedCount = 0;
+      let skippedCount = 0;
+
+      candidates.forEach(item => {
+        const cleanName = item.name.trim();
+        if (isDuplicateProgramName(cleanName)) {
+          skippedCount++;
+          return;
+        }
+        state.programs.push({
+          id: genId('prg'),
+          category: item.category.trim() || '페이셜',
+          name: cleanName,
+          duration: Number(item.duration) || 60,
+          priceSingle: Number(item.priceSingle) || 0,
+          price3: Number(item.price3) || 0,
+          price5: Number(item.price5) || 0,
+          price10: Number(item.price10) || 0,
+          customPrices: Array.isArray(item.customPrices) ? item.customPrices : [],
+          linkedInventoryId: '',
+          linkedInventoryQty: 1
+        });
+        addedCount++;
+      });
+
+      if (addedCount > 0) {
+        saveState();
+        closeModal();
+        renderSettingsView();
+      }
+      showToast(
+        skippedCount > 0
+          ? `${addedCount}건 등록 완료 (동일 프로그램 ${skippedCount}건은 중복으로 입력하지 않았습니다.)`
+          : `${addedCount}개의 관리 프로그램이 일괄 등록되었습니다!`,
+        addedCount > 0 ? 'success' : 'info'
+      );
     }
 
     function copyGasBackendCode() {
