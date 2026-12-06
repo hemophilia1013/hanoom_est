@@ -307,6 +307,69 @@
           <canvas id="salesTrendChart"></canvas>
         </div>
       </div>
+
+      <!-- Acquisition Source & Referral Analytics -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-wood-900">유입경로별 고객 통계</h3>
+            <p class="text-xs text-wood-500 mt-0.5">전체 등록 회원의 유입 채널 비중 및 인원수</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <div class="relative h-48">
+              <canvas id="sourceStatsChart"></canvas>
+            </div>
+            <div id="sourceStatsList" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-wood-900">지인 추천 우수 회원 통계</h3>
+              <p class="text-xs text-wood-500 mt-0.5">많이 추천해 준 지인에게 바로 서비스 혜택을 지원할 수 있습니다.</p>
+            </div>
+            <span id="referralTotalBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-cream-200 text-wood-800">지인유입 0명</span>
+          </div>
+          <div id="referralRankingList" class="space-y-2.5 max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <!-- Dormant / Retouch & Low Ticket Alerts -->
+      <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-wood-900">휴면 · 리터치 &amp; 관리권 임박 자동 알림</h3>
+            <p class="text-xs text-wood-500 mt-0.5">30일/60일 이상 미방문 고객과 관리권 소진 임박 고객을 자동 추려내어 바로 안내 문자를 복사할 수 있습니다.</p>
+          </div>
+          <span id="retentionAlertCountBadge" class="self-start sm:self-auto text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">알림 대상 0명</span>
+        </div>
+        <div id="retentionAlertContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- Monthly Mini P&L (Net Profit & Fixed Expenses) -->
+      <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-bold text-wood-900">월별 순이익 &amp; 고정비 관리 (미니 손익계산서)</h3>
+            <p class="text-xs text-wood-500 mt-0.5">월 총매출에서 재고 입고 매입비와 월세·관리비 등 고정 지출을 차감한 실제 순수익을 계산합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="pnlMonthInput" type="month" onchange="onPnlMonthChange(this.value)" class="px-3 py-2 rounded-xl bg-cream-100 border border-cream-300 text-xs font-semibold text-wood-800 outline-none" />
+            <button onclick="openExpenseModal()" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold transition shadow-xs">
+              + 지출 / 고정비 등록
+            </button>
+          </div>
+        </div>
+        <div id="pnlSummaryCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div class="pt-2 border-t border-cream-200">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-wood-700">선택 월 지출 및 고정비 내역</span>
+            <span id="pnlAutoStockNote" class="text-[11px] text-wood-400"></span>
+          </div>
+          <div id="pnlExpenseList" class="divide-y divide-cream-200 text-xs max-h-56 overflow-y-auto"></div>
+        </div>
+      </div>
     </section>
 
     <!-- 2. CALENDAR VIEW -->
@@ -526,46 +589,48 @@
      *************************************************************************/
     const GAS_BACKEND_CODE = `/**
  * 한움에스테틱 CRM/ERP - Google Apps Script 백엔드 (Code.gs)
- * 1) setupSheets()를 한 번 실행하여 7개 시트를 자동 생성하세요.
+ * 1) setupSheets()를 한 번 실행하여 9개 시트를 자동 생성하세요.
  * 2) 배포 > 새 배포 > 웹 앱 (실행 주체: 나 / 액세스: 모든 사용자)
  */
 
 const SHEET_SCHEMAS = {
-  Customers: ['id','name','phone','birthDate','source','grade','skinType','allergies','memo','createdAt'],
-  Tickets: ['id','customerId','type','name','totalCount','remainingCount','totalAmount','remainingAmount','purchaseDate','status'],
-  Charts: ['id','customerId','appointmentId','date','programId','programName','paymentMethod','amount','skinCondition','productsUsed','homecareGuide','nextVisitDate','ticketIdUsed'],
+  Customers: ['id','name','phone','birthDate','source','referrerId','referrerName','grade','skinType','allergies','memo','createdAt'],
+  Tickets: ['id','customerId','type','name','totalCount','serviceCount','remainingCount','totalAmount','paidAmount','bonusAmount','remainingAmount','discountRate','purchaseDate','status'],
+  Charts: ['id','customerId','appointmentId','date','programId','programName','paymentMethod','originalPrice','discountRate','amount','skinCondition','productsUsed','homecareGuide','nextVisitDate','ticketIdUsed','scoreMoisture','scoreRedness','scoreTrouble','beforeAfterMemo'],
+  ProductSales: ['id','customerId','date','inventoryId','productName','qty','unitPrice','discountRate','finalAmount','paymentMethod','ticketIdUsed','note'],
   Appointments: ['id','customerId','customerName','customerPhone','date','startTime','duration','programId','programName','status','requestNote'],
   Inventory: ['id','category','name','brand','unit','currentStock','safetyStock','unitPrice','lastUpdated'],
   InventoryLogs: ['id','inventoryId','itemName','type','qty','note','date'],
-  Programs: ['id','name','category','duration','priceSingle','price5','price10','linkedInventoryId','linkedInventoryQty']
+  Programs: ['id','name','category','duration','priceSingle','price5','price10','linkedInventoryId','linkedInventoryQty'],
+  Expenses: ['id','date','category','name','amount','note']
 };
 
 const KEY_MAP = {
   customers: 'Customers',
   tickets: 'Tickets',
   charts: 'Charts',
+  productSales: 'ProductSales',
   appointments: 'Appointments',
   inventory: 'Inventory',
   inventoryLogs: 'InventoryLogs',
-  programs: 'Programs'
+  programs: 'Programs',
+  expenses: 'Expenses'
 };
 
 /** 최초 1회 실행: 필요한 모든 시트와 헤더를 자동 생성합니다. */
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  Object.keys(SHEET_SCHEMAS).forEach(sheetName => {
-    let sheet = ss.getSheetByName(sheetName);
+  Object.keys(SHEET_SCHEMAS).forEach(name => {
+    let sheet = ss.getSheetByName(name);
     if (!sheet) {
-      sheet = ss.insertSheet(sheetName);
+      sheet = ss.insertSheet(name);
     }
-    const headers = SHEET_SCHEMAS[sheetName];
-    const headerRange = sheet.getRange(1, 1, 1, headers.length);
-    headerRange.setValues([headers]);
-    headerRange.setFontWeight('bold');
-    headerRange.setBackground('#F3ECE1');
+    const headers = SHEET_SCHEMAS[name];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#F3ECE1');
     sheet.setFrozenRows(1);
   });
-  return '한움에스테틱 7개 시트 생성 완료';
+  return '한움에스테틱 9개 시트 생성 완료';
 }
 
 /** GET 요청: 모든 시트의 데이터를 JSON으로 반환 */
@@ -684,7 +749,7 @@ function jsonResponse(obj) {
           },
           {
             id: 'cust_3', name: '이수현', phone: '010-9102-5541', birthDate: '1996-11-03',
-            source: '지인 소개', grade: '신규', skinType: '트러블/지성',
+            source: '지인 소개', referrerId: 'cust_1', referrerName: '김서연', grade: '신규', skinType: '트러블/지성',
             allergies: '아스피린/살리실산 계열 성분 주의',
             memo: '결혼식 D-45 집중 케어 상담 예정', createdAt: addDays(TODAY, -5)
           },
@@ -704,17 +769,17 @@ function jsonResponse(obj) {
         tickets: [
           {
             id: 'tkt_1', customerId: 'cust_1', type: 'count', name: '수분 진정 아로마 케어 10회권',
-            totalCount: 10, remainingCount: 6, totalAmount: 700000, remainingAmount: 0,
+            totalCount: 11, serviceCount: 1, remainingCount: 6, totalAmount: 700000, paidAmount: 700000, bonusAmount: 0, remainingAmount: 0, discountRate: 0,
             purchaseDate: addDays(TODAY, -45), status: 'active'
           },
           {
             id: 'tkt_2', customerId: 'cust_2', type: 'count', name: '윤곽 리프팅 테라피 5회권',
-            totalCount: 5, remainingCount: 3, totalAmount: 550000, remainingAmount: 0,
+            totalCount: 5, serviceCount: 0, remainingCount: 1, totalAmount: 550000, paidAmount: 550000, bonusAmount: 0, remainingAmount: 0, discountRate: 0,
             purchaseDate: addDays(TODAY, -25), status: 'active'
           },
           {
-            id: 'tkt_3', customerId: 'cust_4', type: 'amount', name: 'VIP 정액권 50만원',
-            totalCount: 0, remainingCount: 0, totalAmount: 500000, remainingAmount: 320000,
+            id: 'tkt_3', customerId: 'cust_4', type: 'amount', name: 'VIP 정액권 50만원 (+5만 보너스)',
+            totalCount: 0, serviceCount: 0, remainingCount: 0, totalAmount: 550000, paidAmount: 500000, bonusAmount: 50000, remainingAmount: 95000, discountRate: 0,
             purchaseDate: addDays(TODAY, -30), status: 'active'
           }
         ],
@@ -749,10 +814,22 @@ function jsonResponse(obj) {
           {
             id: 'cht_1', customerId: 'cust_1', appointmentId: 'apt_1', date: TODAY,
             programId: 'prg_1', programName: '수분 진정 아로마 케어', paymentMethod: '티켓차감', amount: 0,
-            skinCondition: '양 볼 건조감 및 미세 홍조. 수분도 낮음.',
+            skinCondition: '양 볼 건조감 완화 및 홍조 크게 진정됨.',
             productsUsed: '캐모마일 하이드로졸 + 호호바 오일 10ml + 프랑킨센스 1방울 + 쿨링 모델링팩',
             homecareGuide: '미온수 세안 후 세라마이드 크림 2회 레이어링 권장',
-            nextVisitDate: addDays(TODAY, 7), ticketIdUsed: 'tkt_1'
+            nextVisitDate: addDays(TODAY, 7), ticketIdUsed: 'tkt_1',
+            scoreMoisture: 8, scoreRedness: 8, scoreTrouble: 9,
+            beforeAfterMemo: '초기 방문 대비 볼 붉어짐 60% 이상 완화, 속건조 개선'
+          },
+          {
+            id: 'cht_1_prev', customerId: 'cust_1', appointmentId: '', date: addDays(TODAY, -14),
+            programId: 'prg_1', programName: '수분 진정 아로마 케어', paymentMethod: '티켓차감', amount: 0,
+            skinCondition: '환절기 속당김 및 양 볼 미세 홍조 심함.',
+            productsUsed: '캐모마일 하이드로졸 + 호호바 오일 + 쿨링 모델링팩',
+            homecareGuide: '약산성 클렌저 사용 및 팩 주 2회 권장',
+            nextVisitDate: TODAY, ticketIdUsed: 'tkt_1',
+            scoreMoisture: 4, scoreRedness: 4, scoreTrouble: 7,
+            beforeAfterMemo: '첫 집중 케어 시작 — 수분 장벽 회복 필요'
           },
           {
             id: 'cht_2', customerId: 'cust_2', appointmentId: '', date: addDays(TODAY, -2),
@@ -760,7 +837,9 @@ function jsonResponse(obj) {
             skinCondition: '안면 부종 약간, 좌측 턱 근육 긴장도 높음.',
             productsUsed: '로즈힙 캐리어오일 + 제라늄 2방울 + 콜라겐 앰플 1병',
             homecareGuide: '취침 전 림프 순환 스트레칭 안내',
-            nextVisitDate: addDays(TODAY, 10), ticketIdUsed: ''
+            nextVisitDate: addDays(TODAY, 10), ticketIdUsed: '',
+            scoreMoisture: 8, scoreRedness: 8, scoreTrouble: 7,
+            beforeAfterMemo: '지난 회차 대비 턱선 부종 감소 및 피부결 정돈'
           },
           {
             id: 'cht_3', customerId: 'cust_4', appointmentId: '', date: addDays(TODAY, -4),
@@ -768,7 +847,9 @@ function jsonResponse(obj) {
             skinCondition: '피부결 매끄러우나 목선 건조.',
             productsUsed: '히알루론산 앰플 + 스위트아몬드 오일 + 골드 모델링팩',
             homecareGuide: '주 2회 수분 시트팩 사용',
-            nextVisitDate: addDays(TODAY, 14), ticketIdUsed: 'tkt_3'
+            nextVisitDate: addDays(TODAY, 14), ticketIdUsed: 'tkt_3',
+            scoreMoisture: 8, scoreRedness: 9, scoreTrouble: 9,
+            beforeAfterMemo: '안색 톤업 및 광채 개선 확인'
           },
           {
             id: 'cht_4', customerId: 'cust_3', appointmentId: '', date: addDays(TODAY, -5),
@@ -776,7 +857,9 @@ function jsonResponse(obj) {
             skinCondition: '이마/턱 화농성 트러블 3곳 압출 후 쿨링 진정.',
             productsUsed: '티트리 1방울 + 알로에 진정 겔 + LED 레드/블루 15분',
             homecareGuide: '압출 부위 손대지 않기, 재생크림 도포',
-            nextVisitDate: TODAY, ticketIdUsed: ''
+            nextVisitDate: TODAY, ticketIdUsed: '',
+            scoreMoisture: 6, scoreRedness: 4, scoreTrouble: 4,
+            beforeAfterMemo: '첫 압출 진정 관리 — 다음 방문 시 붉은 자국 경과 확인'
           },
           {
             id: 'cht_5', customerId: 'cust_2', appointmentId: '', date: addDays(TODAY, -15),
@@ -784,7 +867,19 @@ function jsonResponse(obj) {
             skinCondition: '전반적 유수분 밸런스 양호.',
             productsUsed: '호호바 오일 + 네롤리 1방울 + 진정 모델링팩',
             homecareGuide: '자외선 차단제 꼼꼼히 도포',
-            nextVisitDate: addDays(TODAY, -2), ticketIdUsed: ''
+            nextVisitDate: addDays(TODAY, -2), ticketIdUsed: '',
+            scoreMoisture: 6, scoreRedness: 6, scoreTrouble: 8,
+            beforeAfterMemo: 'T존 유분기 정돈, 수분감 보충'
+          },
+          {
+            id: 'cht_6', customerId: 'cust_5', appointmentId: '', date: addDays(TODAY, -72),
+            programId: 'prg_4', programName: '등/어깨 아로마 릴랙싱', paymentMethod: '카드', amount: 85000,
+            skinCondition: '어깨/승모근 뭉침 심함, 등 건조감 있음.',
+            productsUsed: '스위트아몬드 오일 + 라벤더 2방울',
+            homecareGuide: '따뜻한 반신욕 및 바디로션 보습 권장',
+            nextVisitDate: addDays(TODAY, -42), ticketIdUsed: '',
+            scoreMoisture: 6, scoreRedness: 8, scoreTrouble: 8,
+            beforeAfterMemo: '시술 후 승모근 긴장 완화 확인'
           }
         ],
         inventory: [
@@ -798,7 +893,24 @@ function jsonResponse(obj) {
         inventoryLogs: [
           { id: 'log_1', inventoryId: 'inv_1', itemName: '쿨링 진정 모델링팩 (1회분)', type: '시술차감', qty: -1, note: '김서연 고객 관리완료 자동 차감', date: TODAY },
           { id: 'log_2', inventoryId: 'inv_5', itemName: '세라마이드 장벽 리페어 크림 (50ml)', type: '출고', qty: -1, note: '최은정 고객 홈케어 구매', date: addDays(TODAY, -4) },
-          { id: 'log_3', inventoryId: 'inv_2', itemName: '고농축 콜라겐 리프팅 앰플', type: '입고', qty: 10, note: '정기 발주 입고', date: addDays(TODAY, -6) }
+          { id: 'log_3', inventoryId: 'inv_2', itemName: '고농축 콜라겐 리프팅 앰플', type: '입고', qty: 10, note: '정기 발주 입고', date: TODAY }
+        ],
+        productSales: [
+          {
+            id: 'ps_1', customerId: 'cust_4', date: addDays(TODAY, -4), inventoryId: 'inv_5',
+            productName: '세라마이드 장벽 리페어 크림 (50ml)', qty: 1, unitPrice: 48000,
+            discountRate: 10, finalAmount: 43200, paymentMethod: '카드', ticketIdUsed: '', note: 'VIP 10% 프로모션 적용'
+          },
+          {
+            id: 'ps_2', customerId: 'cust_1', date: TODAY, inventoryId: 'inv_6',
+            productName: '약산성 아미노 젤 클렌저', qty: 1, unitPrice: 34000,
+            discountRate: 0, finalAmount: 34000, paymentMethod: '카드', ticketIdUsed: '', note: '관리 후 홈케어 구매'
+          }
+        ],
+        expenses: [
+          { id: 'exp_1', date: `${TODAY.slice(0, 7)}-01`, category: '고정비(월세/관리비)', name: '샵 월세', amount: 850000, note: '정기 임대료' },
+          { id: 'exp_2', date: `${TODAY.slice(0, 7)}-05`, category: '고정비(월세/관리비)', name: '관리비 및 전기/수도', amount: 145000, note: '온열베드·냉난방 포함' },
+          { id: 'exp_3', date: `${TODAY.slice(0, 7)}-08`, category: '마케팅/홍보', name: '네이버 플레이스 광고', amount: 50000, note: '월간 홍보비' }
         ]
       };
     }
@@ -814,6 +926,9 @@ function jsonResponse(obj) {
 
     let salesTrendChartInstance = null;
     let programPieChartInstance = null;
+    let sourceStatsChartInstance = null;
+    let customerSkinScoreChartInstance = null;
+    let selectedPnlMonth = TODAY.slice(0, 7);
     let confirmCallback = null;
 
     function loadState() {
@@ -821,25 +936,30 @@ function jsonResponse(obj) {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.customers)) return parsed;
+          if (parsed && Array.isArray(parsed.customers)) {
+            if (!Array.isArray(parsed.productSales)) parsed.productSales = [];
+            if (!Array.isArray(parsed.expenses)) parsed.expenses = [];
+            return parsed;
+          }
         }
       } catch (e) {
-        console.error('Failed to load state:', e);
+        console.warn('LocalStorage load failed, resetting to sample data:', e);
       }
       const sample = createSampleData();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
+      } catch (e) {}
       return sample;
     }
 
-    function saveState(autoSync = true) {
+    function saveState(syncRemote = true) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        updateSidebarBadges();
-        if (autoSync && getGasUrl()) {
-          syncWithGAS('push', true);
-        }
       } catch (e) {
-        console.error('Failed to save state:', e);
+        console.error('LocalStorage save failed:', e);
+      }
+      if (syncRemote && getGasUrl()) {
+        syncWithGAS('push', true);
       }
     }
 
@@ -848,7 +968,7 @@ function jsonResponse(obj) {
     }
 
     function formatCurrency(num) {
-      return (Number(num) || 0).toLocaleString('ko-KR') + '원';
+      return `${(Number(num) || 0).toLocaleString('ko-KR')}원`;
     }
 
     function getStatusBadgeClass(status) {
@@ -863,53 +983,62 @@ function jsonResponse(obj) {
     }
 
     /*************************************************************************
-     * 3. GOOGLE APPS SCRIPT SYNC LOGIC
+     * 3. GOOGLE APPS SCRIPT (GAS) SYNC LOGIC
      *************************************************************************/
     function getGasUrl() {
       return localStorage.getItem(GAS_URL_KEY) || '';
     }
 
-    function updateSyncUI(status, message) {
+    function updateSyncUI(status, detailText = '') {
       const dot = document.getElementById('syncDot');
       const text = document.getElementById('syncStatusText');
-      const time = document.getElementById('lastSyncTime');
       const mobileBadge = document.getElementById('mobileSyncBadge');
+      const lastSync = document.getElementById('lastSyncTime');
 
       if (status === 'connected') {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        text.textContent = 'Sheets 실시간 연동';
-        mobileBadge.textContent = '클라우드 연동';
-        mobileBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        if (text) text.textContent = 'Google Sheets 연동됨';
+        if (mobileBadge) {
+          mobileBadge.textContent = '클라우드 동기화';
+          mobileBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-medium';
+        }
       } else if (status === 'syncing') {
-        dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse';
-        text.textContent = '동기화 중...';
-        mobileBadge.textContent = '동기화 중';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-sky-500 animate-pulse';
+        if (text) text.textContent = '동기화 중...';
+        if (mobileBadge) mobileBadge.textContent = '동기화 중';
       } else if (status === 'error') {
-        dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-        text.textContent = '연동 오류 (로컬 저장)';
-        mobileBadge.textContent = '연동 오류';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        if (text) text.textContent = '연동 오류';
+        if (mobileBadge) {
+          mobileBadge.textContent = '연동 오류';
+          mobileBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 font-medium';
+        }
       } else {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        text.textContent = '로컬 저장 모드';
-        mobileBadge.textContent = '로컬 모드';
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (text) text.textContent = '로컬 저장 모드';
+        if (mobileBadge) {
+          mobileBadge.textContent = '로컬 모드';
+          mobileBadge.className = 'text-[11px] px-2.5 py-1 rounded-full bg-cream-200 text-wood-600 font-medium';
+        }
       }
-      if (message) time.textContent = message;
+      if (detailText && lastSync) lastSync.textContent = detailText;
     }
 
     async function syncWithGAS(direction = 'pull', silent = false) {
       const url = getGasUrl();
       if (!url) {
-        if (!silent) showToast('기초 설정 탭에서 GAS 웹 앱 URL을 먼저 등록해 주세요.', 'info');
+        if (!silent) showToast('먼저 [프로그램 & 연동 설정] 탭에서 GAS 웹 앱 URL을 입력해 주세요.', 'info');
         return;
       }
-      updateSyncUI('syncing', 'Google Sheets와 통신 중...');
+
+      updateSyncUI('syncing', 'Google Sheets 통신 중...');
       try {
         if (direction === 'pull') {
-          const res = await fetch(url);
+          const res = await fetch(url, { method: 'GET' });
           const json = await res.json();
           if (json.status === 'ok' && json.data) {
             // Merge safely
-            ['customers', 'tickets', 'charts', 'appointments', 'inventory', 'inventoryLogs', 'programs'].forEach(k => {
+            ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses'].forEach(k => {
               if (Array.isArray(json.data[k])) state[k] = json.data[k];
             });
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1109,7 +1238,15 @@ function jsonResponse(obj) {
       });
       // Also include ticket purchases made today
       const todayTickets = state.tickets.filter(t => t.purchaseDate === TODAY);
-      todayTickets.forEach(t => { cardSum += Number(t.totalAmount) || 0; });
+      todayTickets.forEach(t => { cardSum += Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0; });
+      // Also include product sales made today
+      const todayProductSales = (state.productSales || []).filter(p => p.date === TODAY);
+      todayProductSales.forEach(p => {
+        const amt = Number(p.finalAmount) || 0;
+        if (p.paymentMethod === '카드') cardSum += amt;
+        else if (p.paymentMethod === '현금' || p.paymentMethod === '계좌이체') cashSum += amt;
+        else if (p.paymentMethod === '정액권차감') ticketCnt++;
+      });
 
       document.getElementById('kpiTodaySales').textContent = formatCurrency(cardSum + cashSum);
       document.getElementById('kpiTodaySalesBreakdown').textContent =
@@ -1135,7 +1272,7 @@ function jsonResponse(obj) {
           const hasAllergy = cust && cust.allergies && cust.allergies !== '특이사항 없음';
 
           return `
-            <div class="p-4 rounded-xl bg-cream-50 border border-cream-200 hover:border-wood-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div onclick="${a.customerId ? `navigate('customers', '${a.customerId}')` : `showToast('미등록 고객입니다. 회원을 먼저 등록해 주세요.', 'info')`}" class="cursor-pointer p-4 rounded-xl bg-cream-50 border border-cream-200 hover:border-wood-400 hover:bg-cream-100/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3" title="클릭하여 회원 관리 차트로 이동">
               <div class="flex items-start gap-3.5 min-w-0">
                 <div class="px-3 py-2 rounded-xl bg-white border border-cream-300 text-center shrink-0">
                   <div class="text-sm font-bold text-wood-900">${a.startTime}</div>
@@ -1143,7 +1280,7 @@ function jsonResponse(obj) {
                 </div>
                 <div class="min-w-0 space-y-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="${a.customerId ? `navigate('customers', '${a.customerId}')` : ''}" class="font-bold text-wood-900 hover:underline text-sm">${a.customerName}</button>
+                    <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
                     <span class="text-xs px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
                     ${cust ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-cream-200 text-wood-700">${cust.skinType}</span>` : ''}
                   </div>
@@ -1152,7 +1289,7 @@ function jsonResponse(obj) {
                   ${lastChart ? `<p class="text-[11px] text-wood-500 truncate">직전 메모(${lastChart.date}): ${lastChart.skinCondition}</p>` : ''}
                 </div>
               </div>
-              <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+              <div onclick="event.stopPropagation()" class="flex items-center gap-2 shrink-0 self-end sm:self-center">
                 ${a.status !== '관리완료' ? `
                   <button onclick="openCompleteAppointmentModal('${a.id}')" class="px-3.5 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition shadow-xs">
                     관리완료 처리
@@ -1189,6 +1326,9 @@ function jsonResponse(obj) {
       `;
 
       renderDashboardCharts();
+      renderSourceAndReferralStats();
+      renderRetentionAlerts();
+      renderMonthlyPnL();
     }
 
     function setSalesChartMode(mode) {
@@ -1212,12 +1352,15 @@ function jsonResponse(obj) {
           const dStr = addDays(TODAY, -i);
           labels.push(dStr.slice(5));
           const chartSum = state.charts
-            .filter(c => c.date === dStr && c.paymentMethod !== '티켓차감')
+            .filter(c => c.date === dStr && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
             .reduce((s, c) => s + (Number(c.amount) || 0), 0);
           const ticketSum = state.tickets
             .filter(t => t.purchaseDate === dStr)
-            .reduce((s, t) => s + (Number(t.totalAmount) || 0), 0);
-          values.push(chartSum + ticketSum);
+            .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
+          const prodSum = (state.productSales || [])
+            .filter(p => p.date === dStr && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
+            .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
+          values.push(chartSum + ticketSum + prodSum);
         }
       } else {
         const now = new Date();
@@ -1226,12 +1369,15 @@ function jsonResponse(obj) {
           const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
           labels.push(`${dt.getMonth() + 1}월`);
           const chartSum = state.charts
-            .filter(c => c.date && c.date.startsWith(ym) && c.paymentMethod !== '티켓차감')
+            .filter(c => c.date && c.date.startsWith(ym) && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
             .reduce((s, c) => s + (Number(c.amount) || 0), 0);
           const ticketSum = state.tickets
             .filter(t => t.purchaseDate && t.purchaseDate.startsWith(ym))
-            .reduce((s, t) => s + (Number(t.totalAmount) || 0), 0);
-          values.push(chartSum + ticketSum);
+            .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
+          const prodSum = (state.productSales || [])
+            .filter(p => p.date && p.date.startsWith(ym) && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
+            .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
+          values.push(chartSum + ticketSum + prodSum);
         }
       }
 
@@ -1294,6 +1440,361 @@ function jsonResponse(obj) {
             legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
           }
         }
+      });
+    }
+
+    function renderSourceAndReferralStats() {
+      // 1. Acquisition source stats
+      const sourceCounts = {};
+      state.customers.forEach(c => {
+        const src = c.source || '기타';
+        sourceCounts[src] = (sourceCounts[src] || 0) + 1;
+      });
+      const sortedSources = Object.entries(sourceCounts).sort((a, b) => b[1] - a[1]);
+      const totalCust = state.customers.length || 1;
+      const palette = ['#8B6F56', '#6B8E70', '#D9A773', '#AE9378', '#C8B29B', '#9CA3AF'];
+
+      if (sourceStatsChartInstance) sourceStatsChartInstance.destroy();
+      const ctxSrc = document.getElementById('sourceStatsChart')?.getContext('2d');
+      if (ctxSrc) {
+        sourceStatsChartInstance = new Chart(ctxSrc, {
+          type: 'doughnut',
+          data: {
+            labels: sortedSources.length ? sortedSources.map(x => x[0]) : ['데이터 없음'],
+            datasets: [{
+              data: sortedSources.length ? sortedSources.map(x => x[1]) : [1],
+              backgroundColor: palette,
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '58%',
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+
+      const listEl = document.getElementById('sourceStatsList');
+      if (listEl) {
+        listEl.innerHTML = sortedSources.map(([src, cnt], idx) => {
+          const pct = Math.round((cnt / totalCust) * 100);
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-cream-50">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${palette[idx % palette.length]}"></span>
+                <span class="font-medium text-wood-800 truncate">${src}</span>
+              </div>
+              <span class="font-bold text-wood-900 shrink-0">${cnt}명 (${pct}%)</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // 2. Referral ranking stats
+      const referredCustomers = state.customers.filter(c => c.source === '지인 소개' || c.referrerName);
+      const badgeEl = document.getElementById('referralTotalBadge');
+      if (badgeEl) badgeEl.textContent = `지인유입 ${referredCustomers.length}명`;
+
+      const refMap = {};
+      referredCustomers.forEach(c => {
+        const key = c.referrerId || (c.referrerName ? `ext_${c.referrerName}` : '');
+        if (!key) return;
+        if (!refMap[key]) {
+          const refCust = c.referrerId ? state.customers.find(x => x.id === c.referrerId) : null;
+          refMap[key] = {
+            id: refCust ? refCust.id : '',
+            name: refCust ? refCust.name : c.referrerName,
+            isMember: !!refCust,
+            referredNames: []
+          };
+        }
+        refMap[key].referredNames.push(c.name);
+      });
+
+      const ranking = Object.values(refMap).sort((a, b) => b.referredNames.length - a.referredNames.length);
+      const rankEl = document.getElementById('referralRankingList');
+      if (rankEl) {
+        if (ranking.length === 0) {
+          rankEl.innerHTML = `<div class="py-8 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">아직 기록된 지인 추천 내역이 없습니다.<br/>회원 등록/수정 시 유입경로를 '지인 소개'로 선택해 추천인을 입력해 보세요.</div>`;
+        } else {
+          rankEl.innerHTML = ranking.map((r, idx) => `
+            <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-full ${idx === 0 ? 'bg-amber-400 text-white' : 'bg-cream-300 text-wood-800'} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
+                  <button onclick="${r.id ? `navigate('customers', '${r.id}')` : ''}" class="font-bold text-sm text-wood-900 ${r.id ? 'hover:underline' : ''}">${r.name}</button>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">${r.referredNames.length}명 추천</span>
+                </div>
+                <p class="text-[11px] text-wood-500 mt-1 truncate">추천 고객: ${r.referredNames.join(', ')}</p>
+              </div>
+              ${r.isMember ? `
+                <button onclick="openServiceGrantModal('${r.id}', '지인 추천 감사 서비스')" class="px-3 py-1.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold shrink-0 transition">
+                  서비스 지원
+                </button>
+              ` : `<span class="text-[11px] text-wood-400 shrink-0">외부 지인</span>`}
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function renderRetentionAlerts() {
+      const alerts = [];
+      const todayMs = new Date(TODAY).getTime();
+
+      state.customers.forEach(c => {
+        // 1. Check low remaining tickets (1 session left OR amount <= 100,000)
+        const activeTickets = state.tickets.filter(t => t.customerId === c.id && t.status === 'active');
+        activeTickets.forEach(t => {
+          if (t.type === 'count' && Number(t.remainingCount) === 1) {
+            alerts.push({
+              customerId: c.id,
+              name: c.name,
+              phone: c.phone,
+              badge: '관리권 잔여 1회',
+              badgeClass: 'bg-rose-100 text-rose-700',
+              detail: `${t.name} 소진 임박 — 재등록 안내 권장`,
+              tplType: 'ticket',
+              priority: 1
+            });
+          } else if (t.type === 'amount' && Number(t.remainingAmount) > 0 && Number(t.remainingAmount) <= 100000) {
+            alerts.push({
+              customerId: c.id,
+              name: c.name,
+              phone: c.phone,
+              badge: `정액권 ${formatCurrency(t.remainingAmount)}`,
+              badgeClass: 'bg-rose-100 text-rose-700',
+              detail: `${t.name} 잔액 임박 — 충전 안내 권장`,
+              tplType: 'ticket',
+              priority: 1
+            });
+          }
+        });
+
+        // 2. Check dormant / retouch days since last visit
+        const custCharts = state.charts.filter(ch => ch.customerId === c.id).sort((a, b) => b.date.localeCompare(a.date));
+        const refDateStr = custCharts[0]?.date || c.createdAt;
+        if (refDateStr) {
+          const diffDays = Math.floor((todayMs - new Date(refDateStr).getTime()) / (1000 * 60 * 60 * 24));
+          if (diffDays >= 60) {
+            alerts.push({
+              customerId: c.id,
+              name: c.name,
+              phone: c.phone,
+              badge: `${diffDays}일 미방문 (휴면)`,
+              badgeClass: 'bg-amber-100 text-amber-800',
+              detail: `마지막 기록 ${refDateStr} · 안부 및 복귀 혜택 안내 권장`,
+              tplType: 'dormant',
+              priority: 2
+            });
+          } else if (diffDays >= 30) {
+            alerts.push({
+              customerId: c.id,
+              name: c.name,
+              phone: c.phone,
+              badge: `${diffDays}일 경과 (리터치)`,
+              badgeClass: 'bg-sky-100 text-sky-800',
+              detail: `마지막 기록 ${refDateStr} · 정기 피부 점검 리터치 권장`,
+              tplType: 'dormant',
+              priority: 3
+            });
+          }
+        }
+      });
+
+      alerts.sort((a, b) => a.priority - b.priority);
+      const badgeEl = document.getElementById('retentionAlertCountBadge');
+      const container = document.getElementById('retentionAlertContainer');
+      if (badgeEl) badgeEl.textContent = `알림 대상 ${alerts.length}건`;
+      if (!container) return;
+
+      if (alerts.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">현재 30일 이상 미방문하거나 관리권 소진이 임박한 고객이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = alerts.map(a => `
+        <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="navigate('customers', '${a.customerId}')" class="font-bold text-sm text-wood-900 hover:underline">${a.name}</button>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${a.badgeClass}">${a.badge}</span>
+            </div>
+            <p class="text-[11px] text-wood-500 mt-1 truncate">${a.detail}</p>
+          </div>
+          <button onclick="openMessageTemplateModal(null, '${a.customerId}', '${a.tplType}')" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold shrink-0 transition">
+            안내 문자
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function onPnlMonthChange(ym) {
+      if (!ym) return;
+      selectedPnlMonth = ym;
+      renderMonthlyPnL();
+    }
+
+    function renderMonthlyPnL() {
+      const monthInput = document.getElementById('pnlMonthInput');
+      if (monthInput) monthInput.value = selectedPnlMonth;
+      const ym = selectedPnlMonth;
+
+      // 1. Total Revenue for selected month
+      const chartRev = state.charts
+        .filter(c => c.date && c.date.startsWith(ym) && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
+        .reduce((s, c) => s + (Number(c.amount) || 0), 0);
+      const ticketRev = state.tickets
+        .filter(t => t.purchaseDate && t.purchaseDate.startsWith(ym))
+        .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
+      const prodRev = (state.productSales || [])
+        .filter(p => p.date && p.date.startsWith(ym) && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
+        .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
+      const totalRevenue = chartRev + ticketRev + prodRev;
+
+      // 2. Inventory Purchase Cost (auto-calculated from '입고' logs in selected month)
+      const stockInLogs = state.inventoryLogs.filter(l => l.date && l.date.startsWith(ym) && l.type === '입고' && Number(l.qty) > 0);
+      const autoStockCost = stockInLogs.reduce((s, l) => {
+        const inv = state.inventory.find(i => i.id === l.inventoryId);
+        return s + (Number(l.qty) * (inv ? Number(inv.unitPrice) || 0 : 0));
+      }, 0);
+
+      // 3. Manual Expenses
+      const monthExpenses = (state.expenses || []).filter(e => e.date && e.date.startsWith(ym)).sort((a, b) => b.date.localeCompare(a.date));
+      const manualMaterialCost = monthExpenses.filter(e => e.category === '재료/매입비').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const fixedAndOtherCost = monthExpenses.filter(e => e.category !== '재료/매입비').reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+      const totalMaterialCost = autoStockCost + manualMaterialCost;
+      const totalExpense = totalMaterialCost + fixedAndOtherCost;
+      const netProfit = totalRevenue - totalExpense;
+      const marginPct = totalRevenue > 0 ? Math.round((netProfit / totalRevenue) * 100) : 0;
+
+      const cardsEl = document.getElementById('pnlSummaryCards');
+      if (cardsEl) {
+        cardsEl.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+            <span class="text-[11px] text-wood-500 block">월 총매출 (${ym})</span>
+            <span class="text-lg font-bold text-wood-900 mt-0.5 block">${formatCurrency(totalRevenue)}</span>
+            <span class="text-[11px] text-wood-400 block mt-0.5">관리·티켓·제품 합계</span>
+          </div>
+          <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+            <span class="text-[11px] text-wood-500 block">재료 / 재고 매입비</span>
+            <span class="text-lg font-bold text-amber-800 mt-0.5 block">-${formatCurrency(totalMaterialCost)}</span>
+            <span class="text-[11px] text-wood-400 block mt-0.5">입고자동 ${formatCurrency(autoStockCost)}</span>
+          </div>
+          <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+            <span class="text-[11px] text-wood-500 block">고정비 및 기타 지출</span>
+            <span class="text-lg font-bold text-rose-700 mt-0.5 block">-${formatCurrency(fixedAndOtherCost)}</span>
+            <span class="text-[11px] text-wood-400 block mt-0.5">등록 지출 ${monthExpenses.length}건</span>
+          </div>
+          <div class="p-3.5 rounded-xl ${netProfit >= 0 ? 'bg-sage-50 border-sage-100' : 'bg-rose-50 border-rose-200'} border">
+            <span class="text-[11px] ${netProfit >= 0 ? 'text-sage-700' : 'text-rose-700'} font-semibold block">예상 순이익</span>
+            <span class="text-lg font-bold ${netProfit >= 0 ? 'text-sage-700' : 'text-rose-700'} mt-0.5 block">${formatCurrency(netProfit)}</span>
+            <span class="text-[11px] ${netProfit >= 0 ? 'text-sage-600' : 'text-rose-600'} block mt-0.5">순이익률 ${marginPct}%</span>
+          </div>
+        `;
+      }
+
+      const noteEl = document.getElementById('pnlAutoStockNote');
+      if (noteEl) noteEl.textContent = stockInLogs.length > 0 ? `재고 입고 자동 반영 ${stockInLogs.length}건 포함` : '';
+
+      const listEl = document.getElementById('pnlExpenseList');
+      if (listEl) {
+        if (monthExpenses.length === 0) {
+          listEl.innerHTML = `<p class="py-5 text-center text-wood-400">선택한 월에 등록된 고정비/지출 내역이 없습니다.</p>`;
+        } else {
+          listEl.innerHTML = monthExpenses.map(e => `
+            <div class="py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-[11px] text-wood-400">${e.date}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-cream-200 text-wood-700 font-semibold text-[10px]">${e.category}</span>
+                  <span class="font-bold text-wood-900 truncate">${e.name}</span>
+                </div>
+                ${e.note ? `<p class="text-[11px] text-wood-500 mt-0.5">${e.note}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-bold text-rose-700">-${formatCurrency(e.amount)}</span>
+                <button onclick="deleteExpense('${e.id}')" class="text-wood-400 hover:text-rose-600 text-sm" title="삭제">&times;</button>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+    }
+
+    function openExpenseModal() {
+      openModal(`
+        <form onsubmit="saveExpense(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <h3 class="text-lg font-bold text-wood-900">고정비 / 지출 내역 등록</h3>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">지출 날짜 *</label>
+              <input id="expDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">지출 항목 구분</label>
+              <select id="expCategory" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                <option value="고정비(월세/관리비)">고정비(월세/관리비)</option>
+                <option value="재료/매입비">재료/매입비</option>
+                <option value="마케팅/홍보">마케팅/홍보</option>
+                <option value="기타지출">기타지출</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">내역명 *</label>
+              <input id="expName" required placeholder="예: 샵 월세, 수건 세탁비" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">금액 (원) *</label>
+              <input id="expAmount" type="number" min="0" required placeholder="100000" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm font-bold outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">비고 / 메모</label>
+            <input id="expNote" placeholder="선택 입력" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">지출 저장</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveExpense(e) {
+      e.preventDefault();
+      if (!Array.isArray(state.expenses)) state.expenses = [];
+      const date = document.getElementById('expDate').value || TODAY;
+      state.expenses.unshift({
+        id: genId('exp'),
+        date,
+        category: document.getElementById('expCategory').value,
+        name: document.getElementById('expName').value.trim(),
+        amount: Number(document.getElementById('expAmount').value) || 0,
+        note: document.getElementById('expNote').value.trim()
+      });
+      selectedPnlMonth = date.slice(0, 7);
+      saveState();
+      closeModal();
+      renderMonthlyPnL();
+      showToast('지출 내역이 순이익 계산에 반영되었습니다.');
+    }
+
+    function deleteExpense(id) {
+      showConfirm('지출 삭제', '이 지출 내역을 삭제하시겠습니까?', () => {
+        state.expenses = (state.expenses || []).filter(x => x.id !== id);
+        saveState();
+        renderMonthlyPnL();
+        showToast('지출 내역이 삭제되었습니다.', 'info');
       });
     }
 
@@ -1699,13 +2200,14 @@ function jsonResponse(obj) {
 
           <!-- Payment & Ticket Deduction -->
           <div class="bg-cream-50 p-4 rounded-xl border border-cream-200 space-y-3">
-            <label class="block text-xs font-bold text-wood-800">1. 결제 방식 / 관리권 차감</label>
+            <label class="block text-xs font-bold text-wood-800">1. 결제 방식 / 관리권 차감 / 할인 적용</label>
             <select id="compPayMethod" onchange="onCompPayMethodChange(${defaultPrice})" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-medium outline-none">
               ${activeTickets.some(t => t.type === 'count') ? `<option value="티켓차감">보유 횟수권 1회 차감</option>` : ''}
               ${activeTickets.some(t => t.type === 'amount') ? `<option value="정액권차감">보유 정액권 금액 차감</option>` : ''}
               <option value="카드">단건 결제 — 카드</option>
               <option value="현금">단건 결제 — 현금</option>
               <option value="계좌이체">단건 결제 — 계좌이체</option>
+              <option value="서비스(무료)">서비스 시술 (무료)</option>
             </select>
 
             ${activeTickets.length > 0 ? `
@@ -1719,32 +2221,66 @@ function jsonResponse(obj) {
               </div>
             ` : ''}
 
-            <div id="compAmountWrap">
-              <label class="block text-xs font-semibold text-wood-600 mb-1">결제 / 차감 금액 (원)</label>
-              <input id="compAmount" type="number" value="${activeTickets.some(t => t.type === 'count') ? 0 : defaultPrice}" class="w-full px-3.5 py-2 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+            <div id="compAmountWrap" class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-wood-600 mb-1">정가 (원)</label>
+                <input id="compOriginalPrice" type="number" value="${defaultPrice}" oninput="recalcCompAmount()" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-rose-700 mb-1">할인율 (%)</label>
+                <input id="compDiscountRate" type="number" min="0" max="100" value="0" oninput="recalcCompAmount()" class="w-full px-3 py-2 rounded-xl bg-white border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-wood-600 mb-1">최종 금액 (원)</label>
+                <input id="compAmount" type="number" value="${activeTickets.some(t => t.type === 'count') ? 0 : defaultPrice}" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+              </div>
             </div>
           </div>
 
-          <!-- Digital Chart Fields -->
+          <!-- Digital Chart Record -->
           <div class="space-y-3">
             <label class="block text-xs font-bold text-wood-800">2. 디지털 관리 차트 기록</label>
             <div>
-              <label class="block text-xs text-wood-600 mb-1">당일 피부 컨디션</label>
-              <input id="compSkinCondition" placeholder="예: 볼 건조, 턱선 탄력 저하, 홍조 진정됨" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-wood-600 mb-1">당일 피부 컨디션</label>
+              <input id="compSkinCondition" placeholder="예: 양 볼 건조감 완화, 홍조 진정됨" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs text-wood-600 mb-1">사용 제품 / 아로마 블렌딩 레시피</label>
-              <input id="compProducts" placeholder="예: 호호바 10ml + 캐모마일 1d + 쿨링 모델링팩" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-wood-600 mb-1">사용 제품 / 아로마 블렌딩 레시피</label>
+              <input id="compProducts" placeholder="예: 호호바 오일 + 캐모마일 1방울 + 쿨링 모델링팩" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs text-wood-600 mb-1">홈케어 안내 사항</label>
-                <input id="compHomecare" placeholder="예: 수분크림 2회 덧바르기" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+                <label class="block text-xs font-semibold text-wood-600 mb-1">홈케어 안내 사항</label>
+                <input id="compHomecare" placeholder="예: 보습 크림 레이어링 권장" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
               </div>
               <div>
-                <label class="block text-xs text-wood-600 mb-1">다음 권장 방문일</label>
+                <label class="block text-xs font-semibold text-wood-600 mb-1">다음 권장 방문일</label>
                 <input id="compNextVisit" type="date" value="${addDays(a.date, 14)}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
               </div>
+            </div>
+            <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 space-y-2.5">
+              <span class="block text-xs font-bold text-wood-700">피부 컨디션 점수 (1~10점, 높을수록 양호) &amp; 비포/애프터 메모</span>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] text-wood-500 mb-1">수분도</label>
+                  <select id="compScoreMoisture" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                    ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-wood-500 mb-1">진정(홍조개선)</label>
+                  <select id="compScoreRedness" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                    ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-wood-500 mb-1">트러블 개선</label>
+                  <select id="compScoreTrouble" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                    ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+              <input id="compBeforeAfter" placeholder="비포/애프터 변화 메모 (예: 이전 회차 대비 볼 홍조 완화, 광채 증가)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
             </div>
           </div>
 
@@ -1769,14 +2305,35 @@ function jsonResponse(obj) {
       const method = document.getElementById('compPayMethod').value;
       const ticketWrap = document.getElementById('compTicketSelectWrap');
       const amtInput = document.getElementById('compAmount');
+      const origInput = document.getElementById('compOriginalPrice');
+      const discInput = document.getElementById('compDiscountRate');
       if (ticketWrap) {
         ticketWrap.classList.toggle('hidden', method !== '티켓차감' && method !== '정액권차감');
+        const sel = document.getElementById('compTicketId');
+        if (sel) {
+          const targetType = method === '티켓차감' ? 'count' : (method === '정액권차감' ? 'amount' : '');
+          Array.from(sel.options).forEach(opt => {
+            opt.hidden = targetType ? opt.dataset.type !== targetType : false;
+          });
+          const firstValid = Array.from(sel.options).find(opt => !opt.hidden);
+          if (firstValid) sel.value = firstValid.value;
+        }
       }
-      if (method === '티켓차감') {
+      if (method === '티켓차감' || method === '서비스(무료)') {
         amtInput.value = 0;
+        if (discInput) discInput.value = method === '서비스(무료)' ? 100 : 0;
       } else {
-        amtInput.value = defaultPrice;
+        if (origInput && !origInput.value) origInput.value = defaultPrice;
+        recalcCompAmount();
       }
+    }
+
+    function recalcCompAmount() {
+      const method = document.getElementById('compPayMethod')?.value;
+      if (method === '티켓차감' || method === '서비스(무료)') return;
+      const orig = Number(document.getElementById('compOriginalPrice')?.value) || 0;
+      const disc = Math.min(100, Math.max(0, Number(document.getElementById('compDiscountRate')?.value) || 0));
+      document.getElementById('compAmount').value = Math.round(orig * (1 - disc / 100));
     }
 
     function processCompleteAppointment(e, aptId) {
@@ -1785,6 +2342,8 @@ function jsonResponse(obj) {
       if (!a) return;
 
       const payMethod = document.getElementById('compPayMethod').value;
+      const originalPrice = Number(document.getElementById('compOriginalPrice')?.value) || 0;
+      const discountRate = Number(document.getElementById('compDiscountRate')?.value) || 0;
       const amount = Number(document.getElementById('compAmount').value) || 0;
       const ticketId = document.getElementById('compTicketId')?.value || '';
 
@@ -1814,12 +2373,18 @@ function jsonResponse(obj) {
         programId: a.programId,
         programName: a.programName,
         paymentMethod: payMethod,
-        amount: payMethod === '티켓차감' ? 0 : amount,
+        originalPrice,
+        discountRate,
+        amount: (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : amount,
         skinCondition: document.getElementById('compSkinCondition').value.trim() || '특이사항 없음',
         productsUsed: document.getElementById('compProducts').value.trim() || '-',
         homecareGuide: document.getElementById('compHomecare').value.trim() || '-',
         nextVisitDate: document.getElementById('compNextVisit').value,
-        ticketIdUsed: (payMethod === '티켓차감' || payMethod === '정액권차감') ? ticketId : ''
+        ticketIdUsed: (payMethod === '티켓차감' || payMethod === '정액권차감') ? ticketId : '',
+        scoreMoisture: Number(document.getElementById('compScoreMoisture')?.value) || 5,
+        scoreRedness: Number(document.getElementById('compScoreRedness')?.value) || 5,
+        scoreTrouble: Number(document.getElementById('compScoreTrouble')?.value) || 5,
+        beforeAfterMemo: document.getElementById('compBeforeAfter')?.value.trim() || ''
       });
 
       // 4. Deduct Linked Inventory if checked
@@ -1927,7 +2492,32 @@ function jsonResponse(obj) {
 
       const custTickets = state.tickets.filter(t => t.customerId === c.id);
       const custCharts = state.charts.filter(ch => ch.customerId === c.id).sort((a, b) => b.date.localeCompare(a.date));
+      const custProductSales = (state.productSales || []).filter(p => p.customerId === c.id).sort((a, b) => b.date.localeCompare(a.date));
       const hasAllergy = c.allergies && c.allergies !== '특이사항 없음';
+
+      // Personal summary metrics
+      const totalVisits = custCharts.length;
+      const lastVisitDate = custCharts[0]?.date || '방문 기록 없음';
+      let avgCycleText = '데이터 부족';
+      if (custCharts.length >= 2) {
+        const newest = new Date(custCharts[0].date);
+        const oldest = new Date(custCharts[custCharts.length - 1].date);
+        const diffDays = Math.max(1, Math.round((newest - oldest) / (1000 * 60 * 60 * 24)));
+        avgCycleText = `평균 ${Math.max(1, Math.round(diffDays / (custCharts.length - 1)))}일 주기`;
+      }
+      const chartPaidSum = custCharts
+        .filter(ch => ch.paymentMethod !== '티켓차감' && ch.paymentMethod !== '정액권차감' && ch.paymentMethod !== '서비스(무료)')
+        .reduce((s, ch) => s + (Number(ch.amount) || 0), 0);
+      const ticketPaidSum = custTickets.reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
+      const productPaidSum = custProductSales
+        .filter(p => p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
+        .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
+      const totalSpent = chartPaidSum + ticketPaidSum + productPaidSum;
+
+      const activeCountSum = custTickets.filter(t => t.type === 'count' && t.status === 'active').reduce((s, t) => s + (Number(t.remainingCount) || 0), 0);
+      const activeAmountSum = custTickets.filter(t => t.type === 'amount' && t.status === 'active').reduce((s, t) => s + (Number(t.remainingAmount) || 0), 0);
+      const referredList = state.customers.filter(x => x.referrerId === c.id);
+      const recentPrograms = [...new Set(custCharts.slice(0, 3).map(ch => ch.programName))].join(', ') || '이력 없음';
 
       container.innerHTML = `
         <!-- Profile Header Card -->
@@ -1938,12 +2528,38 @@ function jsonResponse(obj) {
                 <h3 class="text-xl font-bold text-wood-900">${c.name}</h3>
                 <span class="text-xs px-2.5 py-1 rounded-full bg-cream-200 text-wood-800 font-semibold">${c.grade}</span>
                 <span class="text-xs px-2.5 py-1 rounded-full bg-sage-100 text-sage-700 font-medium">${c.skinType}</span>
+                ${referredList.length > 0 ? `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">지인 추천 ${referredList.length}명</span>` : ''}
               </div>
-              <p class="text-sm text-wood-500 mt-1">${c.phone} · 생년월일 ${c.birthDate || '미등록'} · 유입: ${c.source || '-'}</p>
+              <p class="text-sm text-wood-500 mt-1">${c.phone} · 생년월일 ${c.birthDate || '미등록'} · 유입: ${c.source || '-'}${c.referrerName ? ` (추천인: ${c.referrerName})` : ''}</p>
+            </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="openMessageTemplateModal(null, '${c.id}')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold">알림 문자 복사</button>
+              <button onclick="openServiceGrantModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 border border-sage-100 text-sage-700 text-xs font-semibold">+ 서비스 지급</button>
               <button onclick="openCustomerModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-xs font-semibold">정보 수정</button>
               <button onclick="deleteCustomer('${c.id}')" class="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">삭제</button>
+            </div>
+          </div>
+
+          <!-- Personal Summary Dashboard -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
+            <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+              <span class="text-[11px] text-wood-500 block">관리 추이</span>
+              <span class="text-base font-bold text-wood-900 mt-0.5 block">누적 ${totalVisits}회</span>
+              <span class="text-[11px] text-wood-500 block mt-0.5">${avgCycleText} · 최근 ${lastVisitDate}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+              <span class="text-[11px] text-wood-500 block">누적 결제 총액</span>
+              <span class="text-base font-bold text-wood-900 mt-0.5 block">${formatCurrency(totalSpent)}</span>
+              <span class="text-[11px] text-wood-500 block mt-0.5 truncate">관리 ${formatCurrency(chartPaidSum + ticketPaidSum)} · 제품 ${formatCurrency(productPaidSum)}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-sage-50/70 border border-sage-100">
+              <span class="text-[11px] text-sage-700 block">보유 관리권 / 정액권</span>
+              <span class="text-base font-bold text-sage-700 mt-0.5 block">잔여 ${activeCountSum}회</span>
+              <span class="text-[11px] text-sage-700 block mt-0.5">정액 잔액 ${formatCurrency(activeAmountSum)}</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+              <span class="text-[11px] text-wood-500 block">주요 이용 관리</span>
+              <span class="text-xs font-bold text-wood-900 mt-1 block line-clamp-2">${recentPrograms}</span>
             </div>
           </div>
 
@@ -1955,16 +2571,19 @@ function jsonResponse(obj) {
 
           ${c.memo ? `
             <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 text-xs text-wood-700">
-              <strong class="font-semibold text-wood-500">고객 메모:</strong> ${c.memo}
+              <strong class="font-semibold text-wood-500">고객 메모 요약:</strong> ${c.memo}
             </div>
           ` : ''}
         </div>
 
         <!-- Tickets / Vouchers Card -->
         <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h4 class="text-base font-bold text-wood-900">보유 관리권 (횟수권 · 정액권)</h4>
-            <button onclick="openTicketModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 관리권 등록</button>
+            <div class="flex gap-2">
+              <button onclick="openServiceGrantModal('${c.id}')" class="px-3 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-semibold">+ 서비스 횟수/보너스</button>
+              <button onclick="openTicketModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 관리권 등록</button>
+            </div>
           </div>
           ${custTickets.length === 0 ? `<p class="text-xs text-wood-400 py-4 text-center bg-cream-50 rounded-xl">등록된 관리권이 없습니다.</p>` : `
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1978,10 +2597,15 @@ function jsonResponse(obj) {
                   <div class="p-4 rounded-xl border ${isDone ? 'bg-stone-50 border-stone-200 opacity-70' : 'bg-cream-50 border-cream-300'} space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                       <div>
-                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isCount ? 'bg-wood-200 text-wood-800' : 'bg-amber-100 text-amber-800'}">${isCount ? '횟수권' : '정액권'}</span>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isCount ? 'bg-wood-200 text-wood-800' : 'bg-amber-100 text-amber-800'}">${isCount ? '횟수권' : '정액권'}</span>
+                          ${Number(t.serviceCount) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">서비스 +${t.serviceCount}회</span>` : ''}
+                          ${Number(t.bonusAmount) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">보너스 +${formatCurrency(t.bonusAmount)}</span>` : ''}
+                          ${Number(t.discountRate) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">${t.discountRate}% 할인</span>` : ''}
+                        </div>
                         <h5 class="text-sm font-bold text-wood-900 mt-1">${t.name}</h5>
                       </div>
-                      <span class="text-[11px] text-wood-400">${t.purchaseDate}</span>
+                      <span class="text-[11px] text-wood-400 shrink-0">${t.purchaseDate}</span>
                     </div>
                     <div class="flex items-baseline justify-between text-xs">
                       <span class="text-wood-500">잔여량</span>
@@ -2005,7 +2629,72 @@ function jsonResponse(obj) {
           `}
         </div>
 
+        <!-- Product Sales History Card -->
+        <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="text-base font-bold text-wood-900">제품 구매 내역 (${custProductSales.length}건)</h4>
+            <button onclick="openProductSaleModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 제품 판매 등록</button>
+          </div>
+          ${custProductSales.length === 0 ? `<p class="text-xs text-wood-400 py-5 text-center bg-cream-50 rounded-xl">등록된 제품 구매 내역이 없습니다.</p>` : `
+            <div class="space-y-2.5">
+              ${custProductSales.map(ps => `
+                <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-bold text-wood-800 bg-white px-2 py-0.5 rounded-lg border border-cream-300">${ps.date}</span>
+                      <span class="text-sm font-bold text-wood-900">${ps.productName} (${ps.qty}개)</span>
+                      ${Number(ps.discountRate) > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">${ps.discountRate}% 할인</span>` : ''}
+                    </div>
+                    ${ps.note ? `<p class="text-wood-500 mt-1">${ps.note}</p>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                    <span class="px-2 py-0.5 rounded-full bg-cream-200 text-wood-700 font-medium">${ps.paymentMethod}</span>
+                    <span class="font-bold text-wood-900 text-sm">${formatCurrency(ps.finalAmount)}</span>
+                    <button onclick="deleteProductSale('${ps.id}')" class="text-wood-400 hover:text-rose-600 ml-1" title="삭제">&times;</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+
         <!-- Digital Treatment Chart History -->
+        <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h4 class="text-base font-bold text-wood-900">피부 변화 추이 &amp; 비포/애프터 리포트</h4>
+              <p class="text-xs text-wood-500 mt-0.5">방문 회차별 피부 점수(1~10점) 변화를 고객과 함께 보며 재등록 상담에 활용하세요.</p>
+            </div>
+          </div>
+          ${(() => {
+            const scored = [...custCharts].filter(ch => ch.scoreMoisture || ch.scoreRedness || ch.scoreTrouble).reverse();
+            if (scored.length === 0) {
+              return `<p class="text-xs text-wood-400 py-6 text-center bg-cream-50 rounded-xl">아직 기록된 피부 점수가 없습니다. 관리 차트 작성 시 수분도·진정·트러블 점수를 기록해 보세요.</p>`;
+            }
+            const first = scored[0];
+            const latest = scored[scored.length - 1];
+            return `
+              <div class="space-y-4">
+                <div class="relative h-48">
+                  <canvas id="customerSkinScoreChart"></canvas>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
+                    <span class="text-[11px] font-bold text-wood-500 block mb-1">BEFORE · 최초 기록 (${first.date})</span>
+                    <p class="font-semibold text-wood-800">수분 ${first.scoreMoisture || '-'}/10 · 진정 ${first.scoreRedness || '-'}/10 · 트러블 ${first.scoreTrouble || '-'}/10</p>
+                    <p class="text-wood-600 mt-1">${first.beforeAfterMemo || first.skinCondition}</p>
+                  </div>
+                  <div class="p-3.5 rounded-xl bg-sage-50/70 border border-sage-100">
+                    <span class="text-[11px] font-bold text-sage-700 block mb-1">AFTER · 최근 기록 (${latest.date})</span>
+                    <p class="font-semibold text-sage-700">수분 ${latest.scoreMoisture || '-'}/10 · 진정 ${latest.scoreRedness || '-'}/10 · 트러블 ${latest.scoreTrouble || '-'}/10</p>
+                    <p class="text-wood-700 mt-1">${latest.beforeAfterMemo || latest.skinCondition}</p>
+                  </div>
+                </div>
+              </div>
+            `;
+          })()}
+        </div>
+
         <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
           <div class="flex items-center justify-between mb-4">
             <h4 class="text-base font-bold text-wood-900">누적 관리 히스토리 (${custCharts.length}건)</h4>
@@ -2019,6 +2708,7 @@ function jsonResponse(obj) {
                     <div class="flex items-center gap-2">
                       <span class="text-xs font-bold text-wood-800 bg-white px-2.5 py-1 rounded-lg border border-cream-300">${ch.date}</span>
                       <span class="text-sm font-bold text-wood-900">${ch.programName}</span>
+                      ${Number(ch.discountRate) > 0 ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">${ch.discountRate}% 할인</span>` : ''}
                     </div>
                     <div class="flex items-center gap-2 text-xs">
                       <span class="px-2 py-0.5 rounded-full bg-cream-200 text-wood-700 font-medium">${ch.paymentMethod}</span>
@@ -2032,12 +2722,54 @@ function jsonResponse(obj) {
                     <div><span class="font-semibold text-wood-500">홈케어 안내:</span> <span class="text-wood-800">${ch.homecareGuide}</span></div>
                     <div><span class="font-semibold text-wood-500">다음 권장 방문일:</span> <span class="text-sage-700 font-semibold">${ch.nextVisitDate || '-'}</span></div>
                   </div>
+                  ${(ch.scoreMoisture || ch.beforeAfterMemo) ? `
+                    <div class="pt-1.5 border-t border-cream-200/70 flex flex-wrap items-center gap-2 text-[11px]">
+                      ${ch.scoreMoisture ? `<span class="px-2 py-0.5 rounded-md bg-white border border-cream-300 text-wood-700 font-medium">수분 ${ch.scoreMoisture}/10 · 진정 ${ch.scoreRedness || '-'}/10 · 트러블 ${ch.scoreTrouble || '-'}/10</span>` : ''}
+                      ${ch.beforeAfterMemo ? `<span class="text-sage-700 font-medium">✨ ${ch.beforeAfterMemo}</span>` : ''}
+                    </div>
+                  ` : ''}
                 </div>
               `).join('')}
             </div>
           `}
         </div>
       `;
+
+      renderCustomerSkinChart(custCharts);
+    }
+
+    function renderCustomerSkinChart(custCharts) {
+      if (customerSkinScoreChartInstance) {
+        customerSkinScoreChartInstance.destroy();
+        customerSkinScoreChartInstance = null;
+      }
+      const canvas = document.getElementById('customerSkinScoreChart');
+      if (!canvas) return;
+      const scored = [...custCharts].filter(ch => ch.scoreMoisture || ch.scoreRedness || ch.scoreTrouble).reverse();
+      if (scored.length === 0) return;
+
+      customerSkinScoreChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels: scored.map(s => s.date.slice(5)),
+          datasets: [
+            { label: '수분도', data: scored.map(s => Number(s.scoreMoisture) || 0), borderColor: '#3B82F6', backgroundColor: '#3B82F6', tension: 0.3, borderWidth: 2, pointRadius: 4 },
+            { label: '진정(홍조개선)', data: scored.map(s => Number(s.scoreRedness) || 0), borderColor: '#4F6F52', backgroundColor: '#4F6F52', tension: 0.3, borderWidth: 2, pointRadius: 4 },
+            { label: '트러블 개선', data: scored.map(s => Number(s.scoreTrouble) || 0), borderColor: '#8B6F56', backgroundColor: '#8B6F56', tension: 0.3, borderWidth: 2, pointRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#F3ECE1' } },
+            x: { grid: { display: false } }
+          },
+          plugins: {
+            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+          }
+        }
+      });
     }
 
     function openCustomerModal(editId = null) {
@@ -2065,9 +2797,19 @@ function jsonResponse(obj) {
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">유입 경로</label>
-              <select id="custSource" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              <select id="custSource" onchange="toggleReferrerInput()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
                 ${['네이버 예약', '인스타그램', '지인 소개', '워크인', '당근/지역카페', '기타'].map(s => `<option ${c && c.source === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
+            </div>
+          </div>
+          <div id="custReferrerWrap" class="${c && c.source === '지인 소개' ? '' : 'hidden'} p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+            <label class="block text-xs font-bold text-amber-900">추천해 준 지인 선택 또는 직접 입력</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="custReferrerSelect" onchange="onReferrerSelectChange()" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs outline-none">
+                <option value="">기존 회원에서 선택...</option>
+                ${state.customers.filter(x => !c || x.id !== c.id).map(x => `<option value="${x.id}" data-name="${x.name}" ${c && c.referrerId === x.id ? 'selected' : ''}>${x.name} (${x.phone})</option>`).join('')}
+              </select>
+              <input id="custReferrerName" value="${c ? (c.referrerName || '') : ''}" placeholder="또는 지인 이름 직접 입력" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs outline-none" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -2090,7 +2832,7 @@ function jsonResponse(obj) {
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">고객 메모</label>
-            <textarea id="custMemo" rows="2" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${c ? (c.memo || '') : ''}</textarea>
+            <textarea id="custMemo" rows="2" placeholder="선호 압, 온열 베드, 특이사항 등" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${c ? (c.memo || '') : ''}</textarea>
           </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
@@ -2100,14 +2842,32 @@ function jsonResponse(obj) {
       `);
     }
 
+    function toggleReferrerInput() {
+      const src = document.getElementById('custSource')?.value;
+      document.getElementById('custReferrerWrap')?.classList.toggle('hidden', src !== '지인 소개');
+    }
+
+    function onReferrerSelectChange() {
+      const sel = document.getElementById('custReferrerSelect');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.name) {
+        document.getElementById('custReferrerName').value = opt.dataset.name;
+      }
+    }
+
     function saveCustomer(e, editId) {
       e.preventDefault();
+      const source = document.getElementById('custSource').value;
+      const refSelectVal = document.getElementById('custReferrerSelect')?.value || '';
+      const refNameVal = document.getElementById('custReferrerName')?.value.trim() || '';
       const payload = {
         id: editId || genId('cust'),
         name: document.getElementById('custName').value.trim(),
         phone: document.getElementById('custPhone').value.trim(),
         birthDate: document.getElementById('custBirth').value,
-        source: document.getElementById('custSource').value,
+        source,
+        referrerId: source === '지인 소개' ? refSelectVal : '',
+        referrerName: source === '지인 소개' ? refNameVal : '',
         grade: document.getElementById('custGrade').value,
         skinType: document.getElementById('custSkinType').value,
         allergies: document.getElementById('custAllergies').value.trim() || '특이사항 없음',
@@ -2148,27 +2908,51 @@ function jsonResponse(obj) {
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">유형</label>
             <select id="tktType" onchange="toggleTicketTypeFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-              <option value="count">횟수권 (예: 5회권, 10회권)</option>
-              <option value="amount">정액권 (예: 50만원권)</option>
+              <option value="count">횟수권 (회차 차감 + 서비스 횟수 지원)</option>
+              <option value="amount">정액권 (금액 차감 + 추가 적립 보너스 지원)</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">관리권명 *</label>
-            <input id="tktName" required placeholder="예: 수분 진정 케어 10회권" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="tktName" required placeholder="예: 수분 진정 케어 10회권 또는 정액권 50만원" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
-          <div id="tktCountWrap">
-            <label class="block text-xs font-semibold text-wood-700 mb-1">총 횟수</label>
-            <input id="tktCount" type="number" value="10" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-          </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div id="tktCountWrap" class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">결제(충전) 금액 (원) *</label>
-              <input id="tktAmount" type="number" value="500000" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-wood-700 mb-1">기본 횟수</label>
+              <input id="tktCount" type="number" value="10" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">구매일</label>
-              <input id="tktDate" type="date" value="${TODAY}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-sage-700 mb-1">서비스(보너스) 횟수</label>
+              <input id="tktServiceCount" type="number" value="0" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-100 text-sm font-semibold text-sage-700 outline-none" />
             </div>
+          </div>
+          <div id="tktBonusWrap" class="hidden grid grid-cols-2 gap-3 bg-sage-50/70 p-3 rounded-xl border border-sage-100">
+            <div>
+              <label class="block text-xs font-semibold text-sage-700 mb-1">추가 적립 보너스 (원)</label>
+              <input id="tktBonusAmount" type="number" value="0" min="0" oninput="recalcTicketAmounts()" class="w-full px-3 py-2 rounded-xl bg-white border border-sage-100 text-sm font-semibold text-sage-700 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">총 사용 가능 정액 (자동계산)</label>
+              <input id="tktTotalUsable" type="number" value="500000" readonly class="w-full px-3 py-2 rounded-xl bg-cream-100 border border-cream-300 text-sm font-bold text-wood-900 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">정가 (원) *</label>
+              <input id="tktBaseAmount" type="number" value="500000" oninput="recalcTicketAmounts()" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-rose-700 mb-1">할인율 (%)</label>
+              <input id="tktDiscountRate" type="number" min="0" max="100" value="0" oninput="recalcTicketAmounts()" class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">실 결제 금액 *</label>
+              <input id="tktAmount" type="number" value="500000" oninput="recalcTicketTotalUsable()" required class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">구매일</label>
+            <input id="tktDate" type="date" value="${TODAY}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
@@ -2181,23 +2965,48 @@ function jsonResponse(obj) {
     function toggleTicketTypeFields() {
       const type = document.getElementById('tktType').value;
       document.getElementById('tktCountWrap').classList.toggle('hidden', type !== 'count');
+      document.getElementById('tktBonusWrap').classList.toggle('hidden', type !== 'amount');
+      recalcTicketTotalUsable();
+    }
+
+    function recalcTicketAmounts() {
+      const base = Number(document.getElementById('tktBaseAmount')?.value) || 0;
+      const disc = Math.min(100, Math.max(0, Number(document.getElementById('tktDiscountRate')?.value) || 0));
+      document.getElementById('tktAmount').value = Math.round(base * (1 - disc / 100));
+      recalcTicketTotalUsable();
+    }
+
+    function recalcTicketTotalUsable() {
+      const paid = Number(document.getElementById('tktAmount')?.value) || 0;
+      const bonus = Number(document.getElementById('tktBonusAmount')?.value) || 0;
+      const usableEl = document.getElementById('tktTotalUsable');
+      if (usableEl) usableEl.value = paid + bonus;
     }
 
     function saveTicket(e, customerId) {
       e.preventDefault();
       const type = document.getElementById('tktType').value;
-      const count = type === 'count' ? (Number(document.getElementById('tktCount').value) || 1) : 0;
-      const amount = Number(document.getElementById('tktAmount').value) || 0;
+      const baseCount = type === 'count' ? (Number(document.getElementById('tktCount').value) || 1) : 0;
+      const serviceCount = type === 'count' ? (Number(document.getElementById('tktServiceCount')?.value) || 0) : 0;
+      const totalCount = baseCount + serviceCount;
+      const paidAmount = Number(document.getElementById('tktAmount').value) || 0;
+      const bonusAmount = type === 'amount' ? (Number(document.getElementById('tktBonusAmount')?.value) || 0) : 0;
+      const discountRate = Number(document.getElementById('tktDiscountRate')?.value) || 0;
+      const totalUsableAmount = type === 'amount' ? (paidAmount + bonusAmount) : paidAmount;
 
       state.tickets.unshift({
         id: genId('tkt'),
         customerId,
         type,
         name: document.getElementById('tktName').value.trim(),
-        totalCount: count,
-        remainingCount: count,
-        totalAmount: amount,
-        remainingAmount: type === 'amount' ? amount : 0,
+        totalCount,
+        serviceCount,
+        remainingCount: totalCount,
+        totalAmount: totalUsableAmount,
+        paidAmount,
+        bonusAmount,
+        remainingAmount: type === 'amount' ? totalUsableAmount : 0,
+        discountRate,
         purchaseDate: document.getElementById('tktDate').value || TODAY,
         status: 'active'
       });
@@ -2209,6 +3018,82 @@ function jsonResponse(obj) {
       closeModal();
       renderAllCurrent();
       showToast('관리권이 등록되었습니다.');
+    }
+
+    // Service Grant Modal (Bonus sessions or amount for referrals / VIPs)
+    function openServiceGrantModal(customerId, defaultTitle = '고객 감사 서비스') {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      openModal(`
+        <form onsubmit="saveServiceGrant(event, '${customerId}')" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">서비스 횟수 / 보너스 지원</h3>
+              <p class="text-xs text-wood-500 mt-0.5">${cust.name} 고객님께 무료 서비스 혜택을 지급합니다.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">지원 유형</label>
+            <select id="svcGrantType" onchange="toggleSvcGrantType()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              <option value="count">서비스 횟수 지급 (무료 회차)</option>
+              <option value="amount">서비스 정액권 지급 (보너스 금액)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">서비스 명칭 / 사유 *</label>
+            <input id="svcGrantName" value="${defaultTitle}" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <div id="svcGrantCountWrap">
+            <label class="block text-xs font-semibold text-sage-700 mb-1">지급할 서비스 횟수</label>
+            <input id="svcGrantCount" type="number" min="1" value="1" class="w-full px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-100 text-sm font-bold text-sage-700 outline-none" />
+          </div>
+          <div id="svcGrantAmountWrap" class="hidden">
+            <label class="block text-xs font-semibold text-sage-700 mb-1">지급할 서비스 정액 (원)</label>
+            <input id="svcGrantAmount" type="number" min="1000" step="5000" value="30000" class="w-full px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-100 text-sm font-bold text-sage-700 outline-none" />
+          </div>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold">서비스 지급 완료</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function toggleSvcGrantType() {
+      const t = document.getElementById('svcGrantType').value;
+      document.getElementById('svcGrantCountWrap').classList.toggle('hidden', t !== 'count');
+      document.getElementById('svcGrantAmountWrap').classList.toggle('hidden', t !== 'amount');
+    }
+
+    function saveServiceGrant(e, customerId) {
+      e.preventDefault();
+      const type = document.getElementById('svcGrantType').value;
+      const name = document.getElementById('svcGrantName').value.trim();
+      const cnt = type === 'count' ? (Number(document.getElementById('svcGrantCount').value) || 1) : 0;
+      const amt = type === 'amount' ? (Number(document.getElementById('svcGrantAmount').value) || 0) : 0;
+
+      state.tickets.unshift({
+        id: genId('tkt'),
+        customerId,
+        type,
+        name: `[서비스] ${name}`,
+        totalCount: cnt,
+        serviceCount: cnt,
+        remainingCount: cnt,
+        totalAmount: amt,
+        paidAmount: 0,
+        bonusAmount: amt,
+        remainingAmount: amt,
+        discountRate: 100,
+        purchaseDate: TODAY,
+        status: 'active'
+      });
+
+      saveState();
+      closeModal();
+      renderAllCurrent();
+      showToast('서비스 혜택이 관리권으로 지급되었습니다!');
     }
 
     function quickDeductTicket(ticketId) {
@@ -2256,7 +3141,9 @@ function jsonResponse(obj) {
 
     // Manual Chart Modal
     function openChartModal(customerId) {
-      const prgOpts = state.programs.map(p => `<option value="${p.id}">${p.name} (${formatCurrency(p.priceSingle)})</option>`).join('');
+      const prgOpts = state.programs.map(p => `<option value="${p.id}" data-price="${p.priceSingle}">${p.name} (${formatCurrency(p.priceSingle)})</option>`).join('');
+      const activeAmountTickets = state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0);
+      const firstPrice = state.programs[0]?.priceSingle || 80000;
       openModal(`
         <form onsubmit="saveManualChart(event, '${customerId}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
@@ -2270,23 +3157,40 @@ function jsonResponse(obj) {
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램</label>
-              <select id="chtProgId" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${prgOpts}</select>
+              <select id="chtProgId" onchange="onChtProgChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${prgOpts}</select>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">결제 방식</label>
-              <select id="chtPay" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              <select id="chtPay" onchange="onChtPayChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
                 <option value="카드">카드</option>
                 <option value="현금">현금</option>
                 <option value="계좌이체">계좌이체</option>
                 <option value="티켓차감">티켓차감</option>
                 <option value="정액권차감">정액권차감</option>
+                <option value="서비스(무료)">서비스(무료)</option>
               </select>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">결제 금액 (원)</label>
-              <input id="chtAmount" type="number" value="80000" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-rose-700 mb-1">할인율 (%)</label>
+              <input id="chtDiscount" type="number" min="0" max="100" value="0" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
+            </div>
+          </div>
+          <div id="chtTicketWrap" class="hidden">
+            <label class="block text-xs font-semibold text-wood-700 mb-1">차감할 정액권 선택</label>
+            <select id="chtTicketId" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
+              ${activeAmountTickets.length ? activeAmountTickets.map(t => `<option value="${t.id}">${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('') : `<option value="">보유 중인 정액권 없음</option>`}
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">정가 (원)</label>
+              <input id="chtOrigPrice" type="number" value="${firstPrice}" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">최종 결제/차감 금액 (원)</label>
+              <input id="chtAmount" type="number" value="${firstPrice}" class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
             </div>
           </div>
           <div>
@@ -2307,59 +3211,321 @@ function jsonResponse(obj) {
               <input id="chtNext" type="date" value="${addDays(TODAY, 14)}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
+          <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 space-y-2">
+            <span class="block text-xs font-bold text-wood-700">피부 컨디션 점수 (1~10점) &amp; 비포/애프터 메모</span>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] text-wood-500 mb-1">수분도</label>
+                <select id="chtScoreMoisture" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-wood-500 mb-1">진정(홍조개선)</label>
+                <select id="chtScoreRedness" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-wood-500 mb-1">트러블 개선</label>
+                <select id="chtScoreTrouble" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <input id="chtBeforeAfter" placeholder="비포/애프터 변화 메모 (상담용)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+          </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">차트 저장</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
           </div>
         </form>
       `);
     }
 
+    function onChtProgChange() {
+      const sel = document.getElementById('chtProgId');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.price) {
+        document.getElementById('chtOrigPrice').value = opt.dataset.price;
+        recalcChtAmount();
+      }
+    }
+
+    function onChtPayChange() {
+      const pay = document.getElementById('chtPay').value;
+      document.getElementById('chtTicketWrap')?.classList.toggle('hidden', pay !== '정액권차감');
+      if (pay === '티켓차감' || pay === '서비스(무료)') {
+        document.getElementById('chtAmount').value = 0;
+        if (pay === '서비스(무료)') document.getElementById('chtDiscount').value = 100;
+      } else {
+        recalcChtAmount();
+      }
+    }
+
+    function recalcChtAmount() {
+      const pay = document.getElementById('chtPay').value;
+      if (pay === '티켓차감' || pay === '서비스(무료)') return;
+      const orig = Number(document.getElementById('chtOrigPrice').value) || 0;
+      const disc = Math.min(100, Math.max(0, Number(document.getElementById('chtDiscount').value) || 0));
+      document.getElementById('chtAmount').value = Math.round(orig * (1 - disc / 100));
+    }
+
     function saveManualChart(e, customerId) {
       e.preventDefault();
-      const pid = document.getElementById('chtProgId').value;
-      const prog = state.programs.find(p => p.id === pid);
+      const progId = document.getElementById('chtProgId').value;
+      const prog = state.programs.find(p => p.id === progId);
+      const payMethod = document.getElementById('chtPay').value;
+      const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
+      const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
+      const amount = (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
+      let ticketId = '';
+
+      if (payMethod === '정액권차감') {
+        ticketId = document.getElementById('chtTicketId')?.value || '';
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (t && t.type === 'amount') {
+          t.remainingAmount = Math.max(0, t.remainingAmount - amount);
+          if (t.remainingAmount <= 0) t.status = 'used';
+        }
+      }
+
       state.charts.unshift({
         id: genId('cht'),
         customerId,
         appointmentId: '',
-        date: document.getElementById('chtDate').value,
-        programId: pid,
-        programName: prog ? prog.name : '맞춤 케어',
-        paymentMethod: document.getElementById('chtPay').value,
-        amount: Number(document.getElementById('chtAmount').value) || 0,
+        date: document.getElementById('chtDate').value || TODAY,
+        programId: progId,
+        programName: prog ? prog.name : '맞춤 관리',
+        paymentMethod: payMethod,
+        originalPrice: origPrice,
+        discountRate,
+        amount,
         skinCondition: document.getElementById('chtSkin').value.trim(),
         productsUsed: document.getElementById('chtProd').value.trim() || '-',
         homecareGuide: document.getElementById('chtHome').value.trim() || '-',
         nextVisitDate: document.getElementById('chtNext').value,
-        ticketIdUsed: ''
+        ticketIdUsed: ticketId,
+        scoreMoisture: Number(document.getElementById('chtScoreMoisture')?.value) || 5,
+        scoreRedness: Number(document.getElementById('chtScoreRedness')?.value) || 5,
+        scoreTrouble: Number(document.getElementById('chtScoreTrouble')?.value) || 5,
+        beforeAfterMemo: document.getElementById('chtBeforeAfter')?.value.trim() || ''
       });
       saveState();
       closeModal();
-      renderCustomerDetail();
-      showToast('관리 차트가 기록되었습니다.');
+      renderAllCurrent();
+      showToast('디지털 관리 차트가 저장되었습니다.');
     }
 
-    function deleteChart(chartId) {
+    function deleteChart(id) {
       showConfirm('차트 삭제', '이 관리 기록을 삭제하시겠습니까?', () => {
-        state.charts = state.charts.filter(c => c.id !== chartId);
+        state.charts = state.charts.filter(c => c.id !== id);
         saveState();
         renderCustomerDetail();
-        showToast('차트가 삭제되었습니다.', 'info');
+        showToast('차트 기록이 삭제되었습니다.', 'info');
       });
     }
 
     /*************************************************************************
-     * 8. INVENTORY MANAGEMENT
+     * 7-B. PRODUCT SALES REGISTRATION & DEDUCTION
+     *************************************************************************/
+    function openProductSaleModal(customerId = '', presetInvId = '') {
+      const sellableItems = state.inventory.filter(i => i.category === '판매용');
+      const allItems = sellableItems.length ? sellableItems : state.inventory;
+      const defaultInv = allItems.find(i => i.id === presetInvId) || allItems[0];
+      const custOptions = state.customers.map(c => `<option value="${c.id}" ${c.id === customerId ? 'selected' : ''}>${c.name} (${c.phone})</option>`).join('');
+      const activeAmountTickets = customerId
+        ? state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0)
+        : [];
+
+      openModal(`
+        <form onsubmit="saveProductSale(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <h3 class="text-lg font-bold text-wood-900">제품 판매 등록</h3>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">구매 고객 *</label>
+              <select id="psCustomerId" onchange="onProdSaleCustomerChange()" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                ${custOptions}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">판매 날짜</label>
+              <input id="psDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">판매 제품 선택 *</label>
+            <select id="psInventoryId" onchange="onProdSaleItemChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              ${allItems.map(i => `<option value="${i.id}" data-price="${i.unitPrice}" ${defaultInv && i.id === defaultInv.id ? 'selected' : ''}>${i.name} (재고 ${i.currentStock}${i.unit} · ${formatCurrency(i.unitPrice)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">수량</label>
+              <input id="psQty" type="number" min="1" value="1" oninput="recalcProdSale()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">개당 단가 (원)</label>
+              <input id="psUnitPrice" type="number" value="${defaultInv ? defaultInv.unitPrice : 0}" oninput="recalcProdSale()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-rose-700 mb-1">할인율 (%)</label>
+              <input id="psDiscount" type="number" min="0" max="100" value="0" oninput="recalcProdSale()" class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">결제 방식</label>
+              <select id="psPayMethod" onchange="onProdSalePayChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                <option value="카드">카드</option>
+                <option value="현금">현금</option>
+                <option value="계좌이체">계좌이체</option>
+                <option value="정액권차감">정액권 금액 차감</option>
+                <option value="서비스(무료)">서비스 증정 (무료)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">최종 결제 금액 (원)</label>
+              <input id="psFinalAmount" type="number" value="${defaultInv ? defaultInv.unitPrice : 0}" class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+            </div>
+          </div>
+          <div id="psTicketWrap" class="hidden">
+            <label class="block text-xs font-semibold text-wood-700 mb-1">차감할 정액권 선택</label>
+            <select id="psTicketId" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
+              ${activeAmountTickets.length ? activeAmountTickets.map(t => `<option value="${t.id}">${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('') : `<option value="">보유 중인 정액권 없음</option>`}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">비고 / 프로모션 메모</label>
+            <input id="psNote" placeholder="예: 재구매 10% 할인 적용" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-sage-700 cursor-pointer">
+            <input id="psDeductStock" type="checkbox" checked class="rounded text-sage-600" />
+            재고 수량 자동 차감 및 출고 이력 기록
+          </label>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">판매 등록</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function onProdSaleCustomerChange() {
+      const custId = document.getElementById('psCustomerId').value;
+      const sel = document.getElementById('psTicketId');
+      if (!sel) return;
+      const activeAmountTickets = state.tickets.filter(t => t.customerId === custId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0);
+      sel.innerHTML = activeAmountTickets.length
+        ? activeAmountTickets.map(t => `<option value="${t.id}">${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('')
+        : `<option value="">보유 중인 정액권 없음</option>`;
+    }
+
+    function onProdSaleItemChange() {
+      const sel = document.getElementById('psInventoryId');
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.dataset.price) {
+        document.getElementById('psUnitPrice').value = opt.dataset.price;
+        recalcProdSale();
+      }
+    }
+
+    function onProdSalePayChange() {
+      const pay = document.getElementById('psPayMethod').value;
+      document.getElementById('psTicketWrap')?.classList.toggle('hidden', pay !== '정액권차감');
+      if (pay === '서비스(무료)') {
+        document.getElementById('psDiscount').value = 100;
+        document.getElementById('psFinalAmount').value = 0;
+      } else {
+        recalcProdSale();
+      }
+    }
+
+    function recalcProdSale() {
+      const qty = Math.max(1, Number(document.getElementById('psQty').value) || 1);
+      const unit = Number(document.getElementById('psUnitPrice').value) || 0;
+      const disc = Math.min(100, Math.max(0, Number(document.getElementById('psDiscount').value) || 0));
+      document.getElementById('psFinalAmount').value = Math.round(qty * unit * (1 - disc / 100));
+    }
+
+    function saveProductSale(e) {
+      e.preventDefault();
+      if (!Array.isArray(state.productSales)) state.productSales = [];
+      const customerId = document.getElementById('psCustomerId').value;
+      const cust = state.customers.find(c => c.id === customerId);
+      const invId = document.getElementById('psInventoryId').value;
+      const inv = state.inventory.find(i => i.id === invId);
+      const qty = Math.max(1, Number(document.getElementById('psQty').value) || 1);
+      const unitPrice = Number(document.getElementById('psUnitPrice').value) || 0;
+      const discountRate = Number(document.getElementById('psDiscount').value) || 0;
+      const payMethod = document.getElementById('psPayMethod').value;
+      const finalAmount = payMethod === '서비스(무료)' ? 0 : (Number(document.getElementById('psFinalAmount').value) || 0);
+      const date = document.getElementById('psDate').value || TODAY;
+      let ticketIdUsed = '';
+
+      if (payMethod === '정액권차감') {
+        ticketIdUsed = document.getElementById('psTicketId')?.value || '';
+        const t = state.tickets.find(x => x.id === ticketIdUsed);
+        if (t && t.type === 'amount') {
+          t.remainingAmount = Math.max(0, t.remainingAmount - finalAmount);
+          if (t.remainingAmount <= 0) t.status = 'used';
+        }
+      }
+
+      state.productSales.unshift({
+        id: genId('ps'),
+        customerId,
+        date,
+        inventoryId: invId,
+        productName: inv ? inv.name : '홈케어 제품',
+        qty,
+        unitPrice,
+        discountRate,
+        finalAmount,
+        paymentMethod: payMethod,
+        ticketIdUsed,
+        note: document.getElementById('psNote').value.trim()
+      });
+
+      if (document.getElementById('psDeductStock')?.checked && inv) {
+        inv.currentStock = Math.max(0, Number(inv.currentStock) - qty);
+        inv.lastUpdated = TODAY;
+        state.inventoryLogs.unshift({
+          id: genId('log'),
+          inventoryId: inv.id,
+          itemName: inv.name,
+          type: '출고',
+          qty: -qty,
+          note: `${cust ? cust.name : '고객'} 제품 판매 출고`,
+          date
+        });
+      }
+
+      saveState();
+      closeModal();
+      renderAllCurrent();
+      showToast('제품 판매가 등록되고 매출 및 재고에 반영되었습니다.');
+    }
+
+    function deleteProductSale(id) {
+      showConfirm('제품 판매 삭제', '이 제품 판매 기록을 삭제하시겠습니까?', () => {
+        state.productSales = (state.productSales || []).filter(p => p.id !== id);
+        saveState();
+        renderAllCurrent();
+        showToast('제품 판매 기록이 삭제되었습니다.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 8. INVENTORY MANAGEMENT VIEW
      *************************************************************************/
     function setInventoryFilter(filter) {
       inventoryFilter = filter;
-      renderInventoryView();
-    }
-
-    function renderInventoryView() {
       document.querySelectorAll('.inv-filter-btn').forEach(btn => {
-        const active = btn.dataset.inv === inventoryFilter;
+        const active = btn.dataset.inv === filter;
         if (btn.dataset.inv === 'low') {
           btn.className = active
             ? 'inv-filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 text-white transition'
@@ -2370,122 +3536,125 @@ function jsonResponse(obj) {
             : 'inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-cream-300 text-wood-700 hover:bg-cream-100 transition';
         }
       });
+      renderInventoryView();
+    }
 
-      const items = state.inventory.filter(i => {
-        if (inventoryFilter === 'low') return Number(i.currentStock) <= Number(i.safetyStock);
+    function renderInventoryView() {
+      const list = state.inventory.filter(item => {
         if (inventoryFilter === 'all') return true;
-        return i.category === inventoryFilter;
+        if (inventoryFilter === 'low') return Number(item.currentStock) <= Number(item.safetyStock);
+        return item.category === inventoryFilter;
       });
 
-      const listEl = document.getElementById('inventoryListContainer');
-      if (items.length === 0) {
-        listEl.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-cream-300 p-10 text-center text-sm text-wood-400">해당 조건의 재고 품목이 없습니다.</div>`;
+      const container = document.getElementById('inventoryListContainer');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-cream-300 p-10 text-center text-sm text-wood-400">해당 조건의 재고 품목이 없습니다.</div>`;
       } else {
-        listEl.innerHTML = items.map(i => {
-          const isLow = Number(i.currentStock) <= Number(i.safetyStock);
+        container.innerHTML = list.map(item => {
+          const isLow = Number(item.currentStock) <= Number(item.safetyStock);
           return `
-            <div class="bg-white rounded-2xl border ${isLow ? 'border-rose-300 ring-1 ring-rose-100' : 'border-cream-300'} p-5 flex flex-col justify-between gap-4">
+            <div class="bg-white rounded-2xl border ${isLow ? 'border-rose-300 ring-1 ring-rose-100' : 'border-cream-300'} p-5 flex flex-col justify-between space-y-4">
               <div>
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${i.category === '시술용' ? 'bg-cream-200 text-wood-700' : 'bg-sage-100 text-sage-700'}">${i.category}</span>
-                  ${isLow ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">⚠ 재고 부족</span>` : `<span class="text-[11px] text-wood-400">정상</span>`}
-                </div>
-                <h4 class="text-base font-bold text-wood-900 mt-2.5">${i.name}</h4>
-                <p class="text-xs text-wood-500 mt-0.5">${i.brand || '브랜드 미지정'} · 단가 ${formatCurrency(i.unitPrice)}</p>
-              </div>
-              <div class="space-y-3">
-                <div class="flex items-end justify-between bg-cream-50 px-3.5 py-2.5 rounded-xl">
-                  <div>
-                    <span class="text-[11px] text-wood-500 block">현재 재고</span>
-                    <span class="text-xl font-bold ${isLow ? 'text-rose-600' : 'text-wood-900'}">${i.currentStock}<span class="text-xs font-normal ml-0.5">${i.unit}</span></span>
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${item.category === '판매용' ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'}">${item.category}</span>
+                    ${isLow ? `<span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">재고 부족</span>` : ''}
                   </div>
-                  <div class="text-right">
-                    <span class="text-[11px] text-wood-400 block">안전 재고</span>
-                    <span class="text-xs font-semibold text-wood-600">${i.safetyStock}${i.unit}</span>
+                  <div class="flex items-center gap-1 text-xs">
+                    <button onclick="openInventoryModal('${item.id}')" class="text-wood-400 hover:text-wood-800 px-1.5 py-0.5">수정</button>
+                    <button onclick="deleteInventoryItem('${item.id}')" class="text-wood-400 hover:text-rose-600 px-1">&times;</button>
                   </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  <button onclick="openStockAdjustModal('${i.id}', '입고')" class="flex-1 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition">+ 입고</button>
-                  <button onclick="openStockAdjustModal('${i.id}', '출고')" class="flex-1 py-2 rounded-xl bg-cream-200 hover:bg-cream-300 text-wood-800 text-xs font-semibold transition">- 출고</button>
-                  <button onclick="openInventoryModal('${i.id}')" class="px-3 py-2 rounded-xl bg-white border border-cream-300 text-wood-600 hover:bg-cream-100 text-xs">수정</button>
+                <h4 class="text-base font-bold text-wood-900 mt-2">${item.name}</h4>
+                <p class="text-xs text-wood-500 mt-0.5">${item.brand || '브랜드 미지정'} · 단가 ${formatCurrency(item.unitPrice)}</p>
+              </div>
+
+              <div class="bg-cream-50 rounded-xl p-3 flex items-center justify-between">
+                <div>
+                  <span class="text-[11px] text-wood-500 block">현재 수량</span>
+                  <span class="text-lg font-bold ${isLow ? 'text-rose-600' : 'text-wood-900'}">${item.currentStock}${item.unit}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[11px] text-wood-500 block">안전 재고</span>
+                  <span class="text-sm font-semibold text-wood-700">${item.safetyStock}${item.unit}</span>
                 </div>
               </div>
-            </div>
-          `;
+
+              <div class="flex gap-2">
+                <button onclick="openStockAdjustModal('${item.id}', '입고')" class="flex-1 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-bold transition">+ 입고</button>
+                <button onclick="openStockAdjustModal('${item.id}', '출고')" class="flex-1 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-xs font-bold transition">- 출고</button>
+                ${item.category === '판매용' ? `<button onclick="openProductSaleModal('${selectedCustomerId || ''}', '${item.id}')" class="flex-1 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-bold transition">판매</button>` : ''}
+              </div>
+            </div>`;
         }).join('');
       }
 
-      // Logs
       const logsEl = document.getElementById('inventoryLogsContainer');
-      const recentLogs = state.inventoryLogs.slice(0, 12);
-      logsEl.innerHTML = recentLogs.length === 0
-        ? `<p class="py-4 text-xs text-wood-400 text-center">입출고 기록이 없습니다.</p>`
-        : recentLogs.map(l => `
-          <div class="py-3 flex items-center justify-between gap-3">
+      if (!state.inventoryLogs || state.inventoryLogs.length === 0) {
+        logsEl.innerHTML = `<p class="py-6 text-center text-xs text-wood-400">입출고 이력이 없습니다.</p>`;
+      } else {
+        logsEl.innerHTML = state.inventoryLogs.slice(0, 15).map(l => `
+          <div class="py-3 flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
               <div class="flex items-center gap-2">
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md ${l.qty > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
-                <span class="font-semibold text-wood-900 truncate">${l.itemName}</span>
+                <span class="text-wood-400">${l.date}</span>
+                <span class="px-2 py-0.5 rounded-md font-bold ${l.type === '입고' ? 'bg-sage-100 text-sage-700' : l.type === '시술차감' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
+                <span class="font-bold text-wood-900 truncate">${l.itemName}</span>
               </div>
-              <p class="text-xs text-wood-500 mt-0.5">${l.note || '-'}</p>
+              ${l.note ? `<p class="text-wood-500 mt-0.5">${l.note}</p>` : ''}
             </div>
-            <div class="text-right shrink-0">
-              <div class="font-bold ${l.qty > 0 ? 'text-emerald-700' : 'text-rose-600'}">${l.qty > 0 ? `+${l.qty}` : l.qty}</div>
-              <div class="text-[11px] text-wood-400">${l.date}</div>
-            </div>
+            <span class="font-bold shrink-0 ${Number(l.qty) > 0 ? 'text-sage-700' : 'text-rose-700'}">${Number(l.qty) > 0 ? '+' : ''}${l.qty}</span>
           </div>
         `).join('');
+      }
     }
 
     function openInventoryModal(editId = null) {
-      const item = editId ? state.inventory.find(x => x.id === editId) : null;
+      const item = editId ? state.inventory.find(i => i.id === editId) : null;
       openModal(`
         <form onsubmit="saveInventoryItem(event, '${editId || ''}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
             <h3 class="text-lg font-bold text-wood-900">${item ? '재고 품목 수정' : '새 재고 품목 등록'}</h3>
-            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">카테고리</label>
-              <select id="invCategory" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              <select id="invCat" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
                 <option value="시술용" ${item && item.category === '시술용' ? 'selected' : ''}>시술용 소모품/원료</option>
                 <option value="판매용" ${item && item.category === '판매용' ? 'selected' : ''}>고객 판매용 홈케어</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">브랜드</label>
-              <input id="invBrand" value="${item ? (item.brand || '') : ''}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invBrand" value="${item ? (item.brand || '') : ''}" placeholder="예: 한움 홈케어" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">품목명 *</label>
-            <input id="invName" value="${item ? item.name : ''}" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="invName" value="${item ? item.name : ''}" required placeholder="예: 쿨링 모델링팩, 세라마이드 크림" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">현재 수량</label>
-              <input id="invStock" type="number" value="${item ? item.currentStock : 10}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invStock" type="number" value="${item ? item.currentStock : 10}" min="0" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">안전 재고</label>
-              <input id="invSafety" type="number" value="${item ? item.safetyStock : 5}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invSafety" type="number" value="${item ? item.safetyStock : 5}" min="0" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">단위</label>
-              <input id="invUnit" value="${item ? item.unit : '개'}" placeholder="개/병/회분" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invUnit" value="${item ? item.unit : '개'}" placeholder="개, 병, 회분" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">단가 (원)</label>
-            <input id="invPrice" type="number" value="${item ? item.unitPrice : 10000}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">단가 / 판매가 (원)</label>
+            <input id="invPrice" type="number" value="${item ? item.unitPrice : 0}" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
-          <div class="pt-2 flex items-center justify-between">
-            ${item ? `<button type="button" onclick="deleteInventoryItem('${item.id}')" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold">품목 삭제</button>` : '<span></span>'}
-            <div class="flex gap-2">
-              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
-            </div>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
           </div>
         </form>
       `);
@@ -2495,7 +3664,7 @@ function jsonResponse(obj) {
       e.preventDefault();
       const payload = {
         id: editId || genId('inv'),
-        category: document.getElementById('invCategory').value,
+        category: document.getElementById('invCat').value,
         brand: document.getElementById('invBrand').value.trim(),
         name: document.getElementById('invName').value.trim(),
         currentStock: Number(document.getElementById('invStock').value) || 0,
@@ -2505,45 +3674,35 @@ function jsonResponse(obj) {
         lastUpdated: TODAY
       };
       if (editId) {
-        const idx = state.inventory.findIndex(x => x.id === editId);
+        const idx = state.inventory.findIndex(i => i.id === editId);
         if (idx >= 0) state.inventory[idx] = payload;
       } else {
         state.inventory.unshift(payload);
       }
       saveState();
       closeModal();
-      renderInventoryView();
-      showToast('재고 품목이 저장되었습니다.');
-    }
-
-    function deleteInventoryItem(id) {
-      showConfirm('품목 삭제', '이 재고 품목을 삭제하시겠습니까?', () => {
-        state.inventory = state.inventory.filter(x => x.id !== id);
-        saveState();
-        closeModal();
-        renderInventoryView();
-        showToast('품목이 삭제되었습니다.', 'info');
-      });
+      renderAllCurrent();
+      showToast(editId ? '재고 품목이 수정되었습니다.' : '새 재고 품목이 등록되었습니다.');
     }
 
     function openStockAdjustModal(invId, type) {
-      const inv = state.inventory.find(x => x.id === invId);
-      if (!inv) return;
+      const item = state.inventory.find(i => i.id === invId);
+      if (!item) return;
       openModal(`
         <form onsubmit="submitStockAdjust(event, '${invId}', '${type}')" class="p-6 space-y-4">
-          <h3 class="text-base font-bold text-wood-900">재고 ${type} 처리</h3>
-          <p class="text-xs text-wood-500">${inv.name} (현재: ${inv.currentStock}${inv.unit})</p>
+          <h3 class="text-base font-bold text-wood-900">재고 ${type} 처리 — ${item.name}</h3>
+          <p class="text-xs text-wood-500">현재 재고: ${item.currentStock}${item.unit}</p>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">${type} 수량 (${inv.unit})</label>
-            <input id="adjQty" type="number" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">${type} 수량 (${item.unit})</label>
+            <input id="adjQty" type="number" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm font-bold outline-none" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">사유 / 메모</label>
-            <input id="adjNote" placeholder="${type === '입고' ? '예: 정기 발주 입고' : '예: 고객 판매 / 시술 사용'}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">메모 / 사유</label>
+            <input id="adjNote" placeholder="${type === '입고' ? '예: 정기 발주 입고' : '예: 샵 소모 또는 증정'}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div class="flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm">취소</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-wood-500 text-white text-sm font-semibold">${type} 확인</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-wood-500 text-white text-sm font-semibold">${type} 반영</button>
           </div>
         </form>
       `);
@@ -2551,65 +3710,84 @@ function jsonResponse(obj) {
 
     function submitStockAdjust(e, invId, type) {
       e.preventDefault();
-      const inv = state.inventory.find(x => x.id === invId);
-      const qty = Number(document.getElementById('adjQty').value) || 0;
+      const item = state.inventory.find(i => i.id === invId);
+      if (!item) return;
+      const qty = Math.max(1, Number(document.getElementById('adjQty').value) || 1);
       const delta = type === '입고' ? qty : -qty;
-      if (inv) {
-        inv.currentStock = Math.max(0, Number(inv.currentStock) + delta);
-        inv.lastUpdated = TODAY;
-        state.inventoryLogs.unshift({
-          id: genId('log'),
-          inventoryId: inv.id,
-          itemName: inv.name,
-          type,
-          qty: delta,
-          note: document.getElementById('adjNote').value.trim() || `수동 ${type}`,
-          date: TODAY
-        });
+      item.currentStock = Math.max(0, Number(item.currentStock) + delta);
+      item.lastUpdated = TODAY;
+      state.inventoryLogs.unshift({
+        id: genId('log'),
+        inventoryId: item.id,
+        itemName: item.name,
+        type,
+        qty: delta,
+        note: document.getElementById('adjNote').value.trim() || `수동 ${type}`,
+        date: TODAY
+      });
+      saveState();
+      closeModal();
+      renderAllCurrent();
+      showToast(`${item.name} ${qty}${item.unit} ${type} 처리되었습니다.`);
+    }
+
+    function deleteInventoryItem(id) {
+      showConfirm('품목 삭제', '이 재고 품목을 삭제하시겠습니까?', () => {
+        state.inventory = state.inventory.filter(i => i.id !== id);
         saveState();
-        closeModal();
-        renderInventoryView();
-        showToast(`${inv.name} ${type} 처리가 완료되었습니다.`);
-      }
+        renderAllCurrent();
+        showToast('품목이 삭제되었습니다.', 'info');
+      });
     }
 
     /*************************************************************************
-     * 9. SETTINGS (PROGRAMS & PRICE LIST + GAS CODE)
+     * 9. SETTINGS & PROGRAM PRICE LIST VIEW
      *************************************************************************/
     function renderSettingsView() {
-      document.getElementById('gasUrlInput').value = getGasUrl();
-      document.getElementById('gasCodePreview').textContent = GAS_BACKEND_CODE;
+      const gasInput = document.getElementById('gasUrlInput');
+      if (gasInput) gasInput.value = getGasUrl();
+      const codeEl = document.getElementById('gasCodePreview');
+      if (codeEl) codeEl.textContent = GAS_BACKEND_CODE;
 
       const container = document.getElementById('programListContainer');
+      if (!container) return;
+      if (!state.programs || state.programs.length === 0) {
+        container.innerHTML = `<p class="py-6 text-center text-xs text-wood-400">등록된 관리 프로그램이 없습니다.</p>`;
+        return;
+      }
+
       container.innerHTML = `
-        <table class="w-full text-left border-collapse text-sm min-w-[640px]">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
           <thead>
-            <tr class="border-b border-cream-300 text-xs text-wood-500 bg-cream-50">
-              <th class="py-3 px-3 rounded-tl-xl">카테고리</th>
-              <th class="py-3 px-3">프로그램명</th>
-              <th class="py-3 px-3">소요시간</th>
-              <th class="py-3 px-3">단회 가격</th>
-              <th class="py-3 px-3">5회 / 10회 패키지</th>
-              <th class="py-3 px-3">연동 자동 차감 재고</th>
-              <th class="py-3 px-3 text-right rounded-tr-xl">관리</th>
+            <tr class="border-b border-cream-200 text-wood-500 text-xs">
+              <th class="py-2.5 px-3">카테고리</th>
+              <th class="py-2.5 px-3">프로그램명</th>
+              <th class="py-2.5 px-3">소요시간</th>
+              <th class="py-2.5 px-3">단회</th>
+              <th class="py-2.5 px-3">5회권</th>
+              <th class="py-2.5 px-3">10회권</th>
+              <th class="py-2.5 px-3">연동 재고</th>
+              <th class="py-2.5 px-3 text-right">관리</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-cream-200">
             ${state.programs.map(p => {
-              const linked = state.inventory.find(i => i.id === p.linkedInventoryId);
+              const inv = p.linkedInventoryId ? state.inventory.find(i => i.id === p.linkedInventoryId) : null;
               return `
-                <tr class="hover:bg-cream-50/70">
-                  <td class="py-3 px-3"><span class="text-xs px-2 py-0.5 rounded-full bg-cream-200 text-wood-700">${p.category}</span></td>
+                <tr class="hover:bg-cream-50">
+                  <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-lg bg-cream-200 text-wood-700 text-[11px] font-semibold">${p.category}</span></td>
                   <td class="py-3 px-3 font-bold text-wood-900">${p.name}</td>
                   <td class="py-3 px-3 text-wood-600">${p.duration}분</td>
                   <td class="py-3 px-3 font-semibold">${formatCurrency(p.priceSingle)}</td>
-                  <td class="py-3 px-3 text-xs text-wood-600">${formatCurrency(p.price5)} / ${formatCurrency(p.price10)}</td>
-                  <td class="py-3 px-3 text-xs text-sage-700">${linked ? `${linked.name} (-${p.linkedInventoryQty || 1})` : '<span class="text-wood-300">없음</span>'}</td>
-                  <td class="py-3 px-3 text-right space-x-1">
-                    <button onclick="openProgramModal('${p.id}')" class="px-2.5 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-xs font-medium text-wood-700">수정</button>
-                    <button onclick="deleteProgram('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-xs font-medium text-rose-700">삭제</button>
+                  <td class="py-3 px-3 text-wood-600">${formatCurrency(p.price5)}</td>
+                  <td class="py-3 px-3 text-wood-600">${formatCurrency(p.price10)}</td>
+                  <td class="py-3 px-3 text-xs text-sage-700">${inv ? `${inv.name} (-${p.linkedInventoryQty || 1})` : '-'}</td>
+                  <td class="py-3 px-3 text-right whitespace-nowrap">
+                    <button onclick="openProgramModal('${p.id}')" class="text-wood-600 hover:underline mr-2 font-medium">수정</button>
+                    <button onclick="deleteProgram('${p.id}')" class="text-rose-600 hover:underline font-medium">삭제</button>
                   </td>
-                </tr>`;
+                </tr>
+              `;
             }).join('')}
           </tbody>
         </table>
@@ -2618,52 +3796,51 @@ function jsonResponse(obj) {
 
     function openProgramModal(editId = null) {
       const p = editId ? state.programs.find(x => x.id === editId) : null;
-      const invOpts = `<option value="">연동 안 함</option>` + state.inventory
-        .filter(i => i.category === '시술용')
-        .map(i => `<option value="${i.id}" ${p && p.linkedInventoryId === i.id ? 'selected' : ''}>${i.name}</option>`).join('');
+      const invOptions = `<option value="">연동 안 함</option>` +
+        state.inventory.map(i => `<option value="${i.id}" ${p && p.linkedInventoryId === i.id ? 'selected' : ''}>${i.name} (${i.category})</option>`).join('');
 
       openModal(`
         <form onsubmit="saveProgram(event, '${editId || ''}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
-            <h3 class="text-lg font-bold text-wood-900">${p ? '프로그램 수정' : '새 관리 프로그램 추가'}</h3>
-            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
+            <h3 class="text-lg font-bold text-wood-900">${p ? '관리 프로그램 수정' : '새 관리 프로그램 추가'}</h3>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">카테고리</label>
               <input id="prgCat" value="${p ? p.category : '페이셜'}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
-            <div class="col-span-2">
-              <label class="block text-xs font-semibold text-wood-700 mb-1">프로그램명 *</label>
-              <input id="prgName" value="${p ? p.name : ''}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">소요(분)</label>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">기본 소요시간 (분)</label>
               <input id="prgDur" type="number" step="10" value="${p ? p.duration : 60}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">프로그램명 *</label>
+            <input id="prgName" value="${p ? p.name : ''}" required placeholder="예: 수분 진정 아로마 케어" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">단회 가격</label>
               <input id="prgP1" type="number" value="${p ? p.priceSingle : 80000}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">5회 패키지</label>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">5회 가격</label>
               <input id="prgP5" type="number" value="${p ? p.price5 : 370000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">10회 패키지</label>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">10회 가격</label>
               <input id="prgP10" type="number" value="${p ? p.price10 : 700000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-3 bg-cream-50 p-3 rounded-xl border border-cream-200">
+          <div class="grid grid-cols-3 gap-3">
             <div class="col-span-2">
-              <label class="block text-xs font-semibold text-wood-700 mb-1">시술 완료 시 자동 차감 소모품 (선택)</label>
-              <select id="prgInvId" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-xs outline-none">${invOpts}</select>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">시술 완료 시 자동 차감 재고 (선택)</label>
+              <select id="prgInvId" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">${invOptions}</select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">차감 수량</label>
-              <input id="prgInvQty" type="number" min="1" value="${p ? (p.linkedInventoryQty || 1) : 1}" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-xs outline-none" />
+              <input id="prgInvQty" type="number" min="1" value="${p ? (p.linkedInventoryQty || 1) : 1}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div class="pt-2 flex justify-end gap-2">
@@ -2684,11 +3861,11 @@ function jsonResponse(obj) {
         priceSingle: Number(document.getElementById('prgP1').value) || 0,
         price5: Number(document.getElementById('prgP5').value) || 0,
         price10: Number(document.getElementById('prgP10').value) || 0,
-        linkedInventoryId: document.getElementById('prgInvId').value,
+        linkedInventoryId: document.getElementById('prgInvId').value || '',
         linkedInventoryQty: Number(document.getElementById('prgInvQty').value) || 1
       };
       if (editId) {
-        const idx = state.programs.findIndex(x => x.id === editId);
+        const idx = state.programs.findIndex(p => p.id === editId);
         if (idx >= 0) state.programs[idx] = payload;
       } else {
         state.programs.push(payload);
@@ -2818,6 +3995,7 @@ function jsonResponse(obj) {
       } else if (type === 'todaySales') {
         const todayCharts = state.charts.filter(c => c.date === TODAY);
         const todayTickets = state.tickets.filter(t => t.purchaseDate === TODAY);
+        const todayProducts = (state.productSales || []).filter(p => p.date === TODAY);
 
         let cardSum = 0, cashSum = 0, deductCount = 0;
         const rows = [];
@@ -2827,11 +4005,11 @@ function jsonResponse(obj) {
           const amt = Number(c.amount) || 0;
           if (c.paymentMethod === '카드') cardSum += amt;
           else if (c.paymentMethod === '현금' || c.paymentMethod === '계좌이체') cashSum += amt;
-          else deductCount++;
+          else if (c.paymentMethod === '티켓차감' || c.paymentMethod === '정액권차감') deductCount++;
           rows.push({
             kind: '관리결제',
             customerName: cust ? cust.name : '미등록 고객',
-            item: c.programName,
+            item: c.programName + (Number(c.discountRate) > 0 ? ` (${c.discountRate}% 할인)` : ''),
             method: c.paymentMethod,
             amount: amt
           });
@@ -2839,13 +4017,28 @@ function jsonResponse(obj) {
 
         todayTickets.forEach(t => {
           const cust = state.customers.find(x => x.id === t.customerId);
-          const amt = Number(t.totalAmount) || 0;
+          const amt = Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0;
           cardSum += amt;
           rows.push({
             kind: '관리권판매',
             customerName: cust ? cust.name : '미등록 고객',
             item: t.name,
-            method: '관리권 결제',
+            method: amt === 0 ? '서비스 지급' : '관리권 결제',
+            amount: amt
+          });
+        });
+
+        todayProducts.forEach(p => {
+          const cust = state.customers.find(x => x.id === p.customerId);
+          const amt = Number(p.finalAmount) || 0;
+          if (p.paymentMethod === '카드') cardSum += amt;
+          else if (p.paymentMethod === '현금' || p.paymentMethod === '계좌이체') cashSum += amt;
+          else if (p.paymentMethod === '정액권차감') deductCount++;
+          rows.push({
+            kind: '제품판매',
+            customerName: cust ? cust.name : '미등록 고객',
+            item: `${p.productName} (${p.qty}개)` + (Number(p.discountRate) > 0 ? ` (${p.discountRate}% 할인)` : ''),
+            method: p.paymentMethod,
             amount: amt
           });
         });
@@ -2907,7 +4100,7 @@ function jsonResponse(obj) {
     // KakaoTalk / SMS Message Template Modal
     let currentMsgContext = {};
 
-    function openMessageTemplateModal(aptId = null, customerId = null) {
+    function openMessageTemplateModal(aptId = null, customerId = null, presetType = null) {
       const apt = aptId ? state.appointments.find(a => a.id === aptId) : null;
       const cust = state.customers.find(c => c.id === (customerId || apt?.customerId)) || null;
       const custName = cust ? cust.name : (apt ? apt.customerName : '고객');
@@ -2921,7 +4114,7 @@ function jsonResponse(obj) {
 
       currentMsgContext = { apt, cust, custName, custPhone, lastChart, activeTicket };
 
-      const defaultType = apt ? (apt.status === '관리완료' ? 'aftercare' : 'confirm') : 'aftercare';
+      const defaultType = presetType || (apt ? (apt.status === '관리완료' ? 'aftercare' : 'confirm') : 'aftercare');
 
       openModal(`
         <div class="p-6 space-y-4">
@@ -3091,15 +4284,31 @@ function jsonResponse(obj) {
       state.tickets.forEach(t => {
         if (t.purchaseDate >= startDate && t.purchaseDate <= endDate) {
           const cust = state.customers.find(x => x.id === t.customerId);
+          const paid = Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0;
           records.push({
             date: t.purchaseDate,
             category: '관리권판매',
             customerName: cust ? cust.name : '미등록 고객',
             phone: cust ? cust.phone : '',
             itemName: t.name,
-            paymentMethod: t.type === 'count' ? '횟수권 결제' : '정액권 결제',
-            amount: Number(t.totalAmount) || 0,
-            note: t.type === 'count' ? `총 ${t.totalCount}회` : `총 ${formatCurrency(t.totalAmount)}`
+            paymentMethod: paid === 0 ? '서비스 지급' : (t.type === 'count' ? '횟수권 결제' : '정액권 결제'),
+            amount: paid,
+            note: t.type === 'count' ? `총 ${t.totalCount}회${Number(t.serviceCount) > 0 ? `(서비스 ${t.serviceCount}회)` : ''}` : `충전 ${formatCurrency(t.totalAmount)}`
+          });
+        }
+      });
+      (state.productSales || []).forEach(p => {
+        if (p.date >= startDate && p.date <= endDate) {
+          const cust = state.customers.find(x => x.id === p.customerId);
+          records.push({
+            date: p.date,
+            category: '제품판매',
+            customerName: cust ? cust.name : '미등록 고객',
+            phone: cust ? cust.phone : '',
+            itemName: `${p.productName} (${p.qty}개)`,
+            paymentMethod: p.paymentMethod,
+            amount: (p.paymentMethod === '정액권차감' || p.paymentMethod === '서비스(무료)') ? 0 : (Number(p.finalAmount) || 0),
+            note: `${Number(p.discountRate) > 0 ? `${p.discountRate}% 할인 ` : ''}${p.note || ''}`.trim()
           });
         }
       });
