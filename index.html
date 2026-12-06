@@ -2037,9 +2037,11 @@ function jsonResponse(obj) {
       const a = editId ? state.appointments.find(x => x.id === editId) : null;
       const dateVal = a ? a.date : (defaultDate || TODAY);
       const timeVal = a ? a.startTime : defaultTime;
-      const prgOptions = state.programs.map(p =>
-        `<option value="${p.id}" data-dur="${p.duration}" ${a && a.programId === p.id ? 'selected' : ''}>${p.name} (${p.duration}분 · ${formatCurrency(p.priceSingle)})</option>`
-      ).join('');
+      const initialProg = a
+        ? (state.programs.find(p => p.id === a.programId) || null)
+        : (state.programs[0] || null);
+      const initialProgId = initialProg ? initialProg.id : (a ? (a.programId || '') : '');
+      const initialProgName = initialProg ? initialProg.name : (a ? (a.programName || '') : '');
 
       openModal(`
         <form onsubmit="saveAppointment(event, '${editId || ''}')" class="p-6 space-y-4">
@@ -2084,11 +2086,14 @@ function jsonResponse(obj) {
             </div>
           </div>
 
-          <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램 *</label>
-            <select id="aptProgramId" onchange="onAptProgramChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-              ${prgOptions}
-            </select>
+          <div class="relative searchable-combobox">
+            <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램 (검색하여 선택) *</label>
+            <input type="hidden" id="aptProgramId" value="${initialProgId}" />
+            <div class="relative">
+              <input id="aptProgramSearch" value="${initialProgName.replace(/"/g, '&quot;')}" onfocus="filterProgramAutocomplete('apt', this.value)" oninput="onProgramSearchInput('apt', this.value)" required autocomplete="off" placeholder="프로그램명 일부를 입력하세요 (예: 수분, 리프팅)" class="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+              <button type="button" onclick="clearProgramAutocomplete('apt')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="검색어 지우기">&times;</button>
+            </div>
+            <div id="aptProgramDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
           </div>
 
           <div>
@@ -2152,8 +2157,13 @@ function jsonResponse(obj) {
       let customerId = document.getElementById('aptCustomerId').value;
       const customerName = document.getElementById('aptCustomerName').value.trim();
       const customerPhone = document.getElementById('aptCustomerPhone').value.trim();
-      const programId = document.getElementById('aptProgramId').value;
-      const prog = state.programs.find(p => p.id === programId);
+      let programId = document.getElementById('aptProgramId').value;
+      const programSearchText = (document.getElementById('aptProgramSearch')?.value || '').trim();
+      let prog = state.programs.find(p => p.id === programId);
+      if (!prog && programSearchText) {
+        prog = state.programs.find(p => p.name.toLowerCase() === programSearchText.toLowerCase());
+        if (prog) programId = prog.id;
+      }
 
       // Auto-register new customer if checked
       if (!customerId && !editId) {
@@ -2185,7 +2195,7 @@ function jsonResponse(obj) {
         startTime: document.getElementById('aptTime').value,
         duration: Number(document.getElementById('aptDuration').value) || 60,
         programId,
-        programName: prog ? prog.name : '맞춤 관리',
+        programName: prog ? prog.name : (programSearchText || '맞춤 관리'),
         status: document.getElementById('aptStatus').value,
         requestNote: document.getElementById('aptNote').value.trim()
       };
@@ -3178,9 +3188,9 @@ function jsonResponse(obj) {
 
     // Manual Chart Modal
     function openChartModal(customerId) {
-      const prgOpts = state.programs.map(p => `<option value="${p.id}" data-price="${p.priceSingle}">${p.name} (${formatCurrency(p.priceSingle)})</option>`).join('');
       const activeAmountTickets = state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0);
-      const firstPrice = state.programs[0]?.priceSingle || 80000;
+      const firstProg = state.programs[0] || null;
+      const firstPrice = firstProg ? firstProg.priceSingle : 80000;
       openModal(`
         <form onsubmit="saveManualChart(event, '${customerId}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
@@ -3192,9 +3202,14 @@ function jsonResponse(obj) {
               <label class="block text-xs font-semibold text-wood-700 mb-1">방문 날짜</label>
               <input id="chtDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램</label>
-              <select id="chtProgId" onchange="onChtProgChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${prgOpts}</select>
+            <div class="relative searchable-combobox">
+              <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램 (검색)</label>
+              <input type="hidden" id="chtProgId" value="${firstProg ? firstProg.id : ''}" />
+              <div class="relative">
+                <input id="chtProgSearch" value="${firstProg ? firstProg.name.replace(/"/g, '&quot;') : ''}" onfocus="filterProgramAutocomplete('cht', this.value)" oninput="onProgramSearchInput('cht', this.value)" required autocomplete="off" placeholder="프로그램 검색..." class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+                <button type="button" onclick="clearProgramAutocomplete('cht')" class="absolute right-2 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="검색어 지우기">&times;</button>
+              </div>
+              <div id="chtProgDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -3310,8 +3325,13 @@ function jsonResponse(obj) {
 
     function saveManualChart(e, customerId) {
       e.preventDefault();
-      const progId = document.getElementById('chtProgId').value;
-      const prog = state.programs.find(p => p.id === progId);
+      let progId = document.getElementById('chtProgId').value;
+      const progSearchText = (document.getElementById('chtProgSearch')?.value || '').trim();
+      let prog = state.programs.find(p => p.id === progId);
+      if (!prog && progSearchText) {
+        prog = state.programs.find(p => p.name.toLowerCase() === progSearchText.toLowerCase());
+        if (prog) progId = prog.id;
+      }
       const payMethod = document.getElementById('chtPay').value;
       const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
       const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
@@ -3333,7 +3353,7 @@ function jsonResponse(obj) {
         appointmentId: '',
         date: document.getElementById('chtDate').value || TODAY,
         programId: progId,
-        programName: prog ? prog.name : '맞춤 관리',
+        programName: prog ? prog.name : (progSearchText || '맞춤 관리'),
         paymentMethod: payMethod,
         originalPrice: origPrice,
         discountRate,
@@ -3369,7 +3389,7 @@ function jsonResponse(obj) {
     function openProductSaleModal(customerId = '', presetInvId = '') {
       const sellableItems = state.inventory.filter(i => i.category === '판매용');
       const allItems = sellableItems.length ? sellableItems : state.inventory;
-      const defaultInv = allItems.find(i => i.id === presetInvId) || allItems[0];
+      const defaultInv = allItems.find(i => i.id === presetInvId) || allItems[0] || null;
       const custOptions = state.customers.map(c => `<option value="${c.id}" ${c.id === customerId ? 'selected' : ''}>${c.name} (${c.phone})</option>`).join('');
       const activeAmountTickets = customerId
         ? state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0)
@@ -3393,11 +3413,14 @@ function jsonResponse(obj) {
               <input id="psDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">판매 제품 선택 *</label>
-            <select id="psInventoryId" onchange="onProdSaleItemChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-              ${allItems.map(i => `<option value="${i.id}" data-price="${i.unitPrice}" ${defaultInv && i.id === defaultInv.id ? 'selected' : ''}>${i.name} (재고 ${i.currentStock}${i.unit} · ${formatCurrency(i.unitPrice)})</option>`).join('')}
-            </select>
+          <div class="relative searchable-combobox">
+            <label class="block text-xs font-semibold text-wood-700 mb-1">판매 제품 검색하여 선택 *</label>
+            <input type="hidden" id="psInventoryId" value="${defaultInv ? defaultInv.id : ''}" />
+            <div class="relative">
+              <input id="psInventorySearch" value="${defaultInv ? defaultInv.name.replace(/"/g, '&quot;') : ''}" onfocus="filterInventoryAutocomplete('ps', this.value)" oninput="onInventorySearchInput('ps', this.value)" required autocomplete="off" placeholder="제품명 또는 브랜드 일부를 입력하세요 (예: 크림, 50ml)" class="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+              <button type="button" onclick="clearInventoryAutocomplete('ps')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="검색어 지우기">&times;</button>
+            </div>
+            <div id="psInventoryDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
@@ -3493,8 +3516,17 @@ function jsonResponse(obj) {
       if (!Array.isArray(state.productSales)) state.productSales = [];
       const customerId = document.getElementById('psCustomerId').value;
       const cust = state.customers.find(c => c.id === customerId);
-      const invId = document.getElementById('psInventoryId').value;
-      const inv = state.inventory.find(i => i.id === invId);
+      let invId = document.getElementById('psInventoryId').value;
+      const invSearchText = (document.getElementById('psInventorySearch')?.value || '').trim();
+      let inv = state.inventory.find(i => i.id === invId);
+      if (!inv && invSearchText) {
+        inv = state.inventory.find(i => i.name.toLowerCase() === invSearchText.toLowerCase());
+        if (inv) invId = inv.id;
+      }
+      if (!inv && !invSearchText) {
+        showToast('판매할 제품을 검색하여 선택해 주세요.', 'info');
+        return;
+      }
       const qty = Math.max(1, Number(document.getElementById('psQty').value) || 1);
       const unitPrice = Number(document.getElementById('psUnitPrice').value) || 0;
       const discountRate = Number(document.getElementById('psDiscount').value) || 0;
@@ -3517,7 +3549,7 @@ function jsonResponse(obj) {
         customerId,
         date,
         inventoryId: invId,
-        productName: inv ? inv.name : '홈케어 제품',
+        productName: inv ? inv.name : invSearchText,
         qty,
         unitPrice,
         discountRate,
@@ -4275,8 +4307,7 @@ function jsonResponse(obj) {
 
     function openProgramModal(editId = null) {
       const p = editId ? state.programs.find(x => x.id === editId) : null;
-      const invOptions = `<option value="">연동 안 함</option>` +
-        state.inventory.map(i => `<option value="${i.id}" ${p && p.linkedInventoryId === i.id ? 'selected' : ''}>${i.name} (${i.category})</option>`).join('');
+      const linkedInv = p && p.linkedInventoryId ? state.inventory.find(i => i.id === p.linkedInventoryId) : null;
       const customList = p && Array.isArray(p.customPrices) ? p.customPrices : [];
 
       openModal(`
@@ -4330,9 +4361,14 @@ function jsonResponse(obj) {
           </div>
 
           <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
-              <label class="block text-xs font-semibold text-wood-700 mb-1">시술 완료 시 자동 차감 재고 (선택)</label>
-              <select id="prgInvId" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">${invOptions}</select>
+            <div class="col-span-2 relative searchable-combobox">
+              <label class="block text-xs font-semibold text-wood-700 mb-1">시술 완료 시 자동 차감 재고 (검색 · 선택)</label>
+              <input type="hidden" id="prgInvId" value="${linkedInv ? linkedInv.id : ''}" />
+              <div class="relative">
+                <input id="prgInvSearch" value="${linkedInv ? linkedInv.name.replace(/"/g, '&quot;') : ''}" onfocus="filterInventoryAutocomplete('prg', this.value)" oninput="onInventorySearchInput('prg', this.value)" autocomplete="off" placeholder="연동 안 함 (재고명 입력하여 검색)" class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-xs outline-none" />
+                <button type="button" onclick="clearInventoryAutocomplete('prg')" class="absolute right-2 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="연동 해제 / 지우기">&times;</button>
+              </div>
+              <div id="prgInvDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-48 overflow-y-auto divide-y divide-cream-100"></div>
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">차감 수량</label>
@@ -4349,20 +4385,197 @@ function jsonResponse(obj) {
       customList.forEach(cp => addProgramCustomPriceRow(cp.label, cp.price));
     }
 
+    /*************************************************************************
+     * 9-C. SEARCHABLE AUTOCOMPLETE HELPERS (PROGRAMS & PRODUCTS)
+     *************************************************************************/
+    function getProgramAutocompleteEls(prefix) {
+      if (prefix === 'apt') {
+        return {
+          hidden: document.getElementById('aptProgramId'),
+          input: document.getElementById('aptProgramSearch'),
+          dropdown: document.getElementById('aptProgramDropdown')
+        };
+      }
+      return {
+        hidden: document.getElementById('chtProgId'),
+        input: document.getElementById('chtProgSearch'),
+        dropdown: document.getElementById('chtProgDropdown')
+      };
+    }
+
+    function onProgramSearchInput(prefix, query) {
+      const { hidden } = getProgramAutocompleteEls(prefix);
+      if (hidden) hidden.value = '';
+      filterProgramAutocomplete(prefix, query);
+    }
+
+    function filterProgramAutocomplete(prefix, query) {
+      const { dropdown } = getProgramAutocompleteEls(prefix);
+      if (!dropdown) return;
+      const q = String(query || '').trim().toLowerCase();
+      const matches = state.programs.filter(p =>
+        !q ||
+        (p.name || '').toLowerCase().includes(q) ||
+        (p.category || '').toLowerCase().includes(q)
+      );
+
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="px-3.5 py-3 text-xs text-wood-400 text-center">일치하는 관리 프로그램이 없습니다.</div>`;
+      } else {
+        dropdown.innerHTML = matches.map(p => `
+          <div onmousedown="event.preventDefault(); selectProgramAutocomplete('${prefix}', '${p.id}')" class="px-3.5 py-2.5 hover:bg-cream-100 cursor-pointer transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-cream-200 text-wood-700 font-semibold shrink-0">${p.category}</span>
+                <span class="text-xs sm:text-sm font-bold text-wood-900 truncate">${p.name}</span>
+              </div>
+              <span class="text-[11px] text-wood-500">${p.duration}분</span>
+            </div>
+            <span class="text-xs font-bold text-wood-800 shrink-0">${formatCurrency(p.priceSingle)}</span>
+          </div>
+        `).join('');
+      }
+      dropdown.classList.remove('hidden');
+    }
+
+    function selectProgramAutocomplete(prefix, progId) {
+      const { hidden, input, dropdown } = getProgramAutocompleteEls(prefix);
+      const p = state.programs.find(x => x.id === progId);
+      if (!p) return;
+      if (hidden) hidden.value = p.id;
+      if (input) input.value = p.name;
+      if (dropdown) dropdown.classList.add('hidden');
+
+      if (prefix === 'apt') {
+        const durEl = document.getElementById('aptDuration');
+        if (durEl) durEl.value = p.duration;
+      } else if (prefix === 'cht') {
+        const origEl = document.getElementById('chtOrigPrice');
+        if (origEl) origEl.value = p.priceSingle;
+        recalcChtAmount();
+      }
+    }
+
+    function clearProgramAutocomplete(prefix) {
+      const { hidden, input } = getProgramAutocompleteEls(prefix);
+      if (hidden) hidden.value = '';
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      filterProgramAutocomplete(prefix, '');
+    }
+
+    function getInventoryAutocompleteEls(prefix) {
+      if (prefix === 'ps') {
+        return {
+          hidden: document.getElementById('psInventoryId'),
+          input: document.getElementById('psInventorySearch'),
+          dropdown: document.getElementById('psInventoryDropdown')
+        };
+      }
+      return {
+        hidden: document.getElementById('prgInvId'),
+        input: document.getElementById('prgInvSearch'),
+        dropdown: document.getElementById('prgInvDropdown')
+      };
+    }
+
+    function onInventorySearchInput(prefix, query) {
+      const { hidden } = getInventoryAutocompleteEls(prefix);
+      if (hidden) hidden.value = '';
+      filterInventoryAutocomplete(prefix, query);
+    }
+
+    function filterInventoryAutocomplete(prefix, query) {
+      const { dropdown } = getInventoryAutocompleteEls(prefix);
+      if (!dropdown) return;
+      const q = String(query || '').trim().toLowerCase();
+      const sellable = state.inventory.filter(i => i.category === '판매용');
+      const pool = prefix === 'ps' ? (sellable.length ? sellable : state.inventory) : state.inventory;
+      const matches = pool.filter(i =>
+        !q ||
+        (i.name || '').toLowerCase().includes(q) ||
+        (i.brand || '').toLowerCase().includes(q) ||
+        (i.category || '').toLowerCase().includes(q)
+      );
+
+      let html = '';
+      if (prefix === 'prg') {
+        html += `<div onmousedown="event.preventDefault(); selectInventoryAutocomplete('prg', '')" class="px-3.5 py-2 hover:bg-cream-100 cursor-pointer text-xs text-wood-500 font-medium">연동 안 함 (선택 해제)</div>`;
+      }
+
+      if (matches.length === 0) {
+        html += `<div class="px-3.5 py-3 text-xs text-wood-400 text-center">일치하는 제품이 없습니다.</div>`;
+      } else {
+        html += matches.map(i => `
+          <div onmousedown="event.preventDefault(); selectInventoryAutocomplete('${prefix}', '${i.id}')" class="px-3.5 py-2.5 hover:bg-cream-100 cursor-pointer transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${i.category === '판매용' ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'} font-semibold shrink-0">${i.category}</span>
+                <span class="text-xs sm:text-sm font-bold text-wood-900 truncate">${i.name}</span>
+              </div>
+              <span class="text-[11px] text-wood-500">${i.brand ? `${i.brand} · ` : ''}재고 ${i.currentStock}${i.unit}</span>
+            </div>
+            <span class="text-xs font-bold text-wood-800 shrink-0">${formatCurrency(i.unitPrice)}</span>
+          </div>
+        `).join('');
+      }
+      dropdown.innerHTML = html;
+      dropdown.classList.remove('hidden');
+    }
+
+    function selectInventoryAutocomplete(prefix, invId) {
+      const { hidden, input, dropdown } = getInventoryAutocompleteEls(prefix);
+      if (!invId) {
+        if (hidden) hidden.value = '';
+        if (input) input.value = '';
+        if (dropdown) dropdown.classList.add('hidden');
+        return;
+      }
+      const inv = state.inventory.find(x => x.id === invId);
+      if (!inv) return;
+      if (hidden) hidden.value = inv.id;
+      if (input) input.value = inv.name;
+      if (dropdown) dropdown.classList.add('hidden');
+
+      if (prefix === 'ps') {
+        const priceEl = document.getElementById('psUnitPrice');
+        if (priceEl) priceEl.value = inv.unitPrice;
+        recalcProdSale();
+      }
+    }
+
+    function clearInventoryAutocomplete(prefix) {
+      const { hidden, input } = getInventoryAutocompleteEls(prefix);
+      if (hidden) hidden.value = '';
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      filterInventoryAutocomplete(prefix, '');
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.searchable-combobox')) {
+        document.querySelectorAll('.searchable-dropdown').forEach(el => el.classList.add('hidden'));
+      }
+    });
+
     function addProgramCustomPriceRow(label = '', price = '') {
-      const container = document.getElementById('prgCustomPricesList');
-      if (!container) return;
-      const hint = container.querySelector('p');
-      if (hint) hint.remove();
+      const listEl = document.getElementById('prgCustomPricesList');
+      if (!listEl) return;
+      const emptyHint = listEl.querySelector('p');
+      if (emptyHint) emptyHint.remove();
 
       const row = document.createElement('div');
       row.className = 'prg-custom-row flex items-center gap-2';
       row.innerHTML = `
-        <input type="text" value="${String(label).replace(/"/g, '&quot;')}" placeholder="회차/명칭 (예: 20회)" class="prg-cp-label w-1/2 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
-        <input type="number" min="0" value="${price}" placeholder="가격 (원)" class="prg-cp-price w-1/2 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs font-semibold outline-none" />
-        <button type="button" onclick="this.parentElement.remove()" class="p-1.5 text-wood-400 hover:text-rose-600 text-base leading-none" title="삭제">&times;</button>
+        <input type="text" value="${String(label || '').replace(/"/g, '&quot;')}" placeholder="예: 2회, 7회, 20회" class="prg-custom-label flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+        <input type="number" min="0" value="${price !== '' && price !== undefined ? price : ''}" placeholder="가격(원)" class="prg-custom-price w-32 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+        <button type="button" onclick="this.closest('.prg-custom-row').remove()" class="px-2.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold" title="삭제">&times;</button>
       `;
-      container.appendChild(row);
+      listEl.appendChild(row);
     }
 
     function saveProgram(e, editId) {
@@ -4375,10 +4588,17 @@ function jsonResponse(obj) {
 
       const customPrices = [];
       document.querySelectorAll('#prgCustomPricesList .prg-custom-row').forEach(row => {
-        const label = row.querySelector('.prg-cp-label')?.value.trim();
-        const price = Number(row.querySelector('.prg-cp-price')?.value) || 0;
+        const label = row.querySelector('.prg-custom-label')?.value.trim() || '';
+        const price = Number(row.querySelector('.prg-custom-price')?.value) || 0;
         if (label) customPrices.push({ label, price });
       });
+
+      let linkedInventoryId = document.getElementById('prgInvId').value || '';
+      const invSearchText = (document.getElementById('prgInvSearch')?.value || '').trim();
+      if (!linkedInventoryId && invSearchText) {
+        const matchedInv = state.inventory.find(i => i.name.toLowerCase() === invSearchText.toLowerCase());
+        if (matchedInv) linkedInventoryId = matchedInv.id;
+      }
 
       const payload = {
         id: editId || genId('prg'),
@@ -4390,7 +4610,7 @@ function jsonResponse(obj) {
         price5: Number(document.getElementById('prgP5').value) || 0,
         price10: Number(document.getElementById('prgP10').value) || 0,
         customPrices,
-        linkedInventoryId: document.getElementById('prgInvId').value || '',
+        linkedInventoryId,
         linkedInventoryQty: Number(document.getElementById('prgInvQty').value) || 1
       };
       if (editId) {
