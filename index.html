@@ -2051,11 +2051,14 @@ function jsonResponse(obj) {
           </div>
 
           <!-- Customer Autocomplete Search -->
-          <div class="relative">
-            <label class="block text-xs font-semibold text-wood-700 mb-1">고객명 (기존 회원 검색 또는 신규 직접 입력) *</label>
+          <div class="relative searchable-combobox">
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-wood-700">고객명 (기존 회원 검색 또는 신규 직접 입력) *</label>
+              <span id="aptCustomerSelectedBadge" class="${a && a.customerId ? '' : 'hidden'} text-[11px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">기존 회원 연결됨</span>
+            </div>
             <input type="hidden" id="aptCustomerId" value="${a ? (a.customerId || '') : ''}" />
-            <input id="aptCustomerName" value="${a ? a.customerName : ''}" oninput="filterCustomerAutocomplete(this.value)" required autocomplete="off" placeholder="이름을 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
-            <div id="aptCustomerDropdown" class="hidden absolute z-20 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-40 overflow-y-auto"></div>
+            <input id="aptCustomerName" value="${a ? a.customerName : ''}" onfocus="filterCustomerAutocomplete(this.value)" oninput="onAptCustomerNameInput(this.value)" required autocomplete="off" placeholder="이름 일부 또는 연락처를 입력하세요" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+            <div id="aptCustomerDropdown" class="searchable-dropdown hidden absolute z-40 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2116,32 +2119,58 @@ function jsonResponse(obj) {
       `);
     }
 
+    function onAptCustomerNameInput(query) {
+      const idEl = document.getElementById('aptCustomerId');
+      const badgeEl = document.getElementById('aptCustomerSelectedBadge');
+      if (idEl) idEl.value = '';
+      if (badgeEl) badgeEl.classList.add('hidden');
+      filterCustomerAutocomplete(query);
+    }
+
     function filterCustomerAutocomplete(query) {
       const dd = document.getElementById('aptCustomerDropdown');
-      document.getElementById('aptCustomerId').value = '';
-      if (!query.trim()) {
+      if (!dd) return;
+      const q = String(query || '').trim().toLowerCase();
+      if (!q) {
         dd.classList.add('hidden');
         return;
       }
-      const matches = state.customers.filter(c => c.name.includes(query) || c.phone.includes(query));
+      const qDigits = q.replace(/-/g, '');
+      const matches = state.customers.filter(c => {
+        const nameStr = String(c.name || '').toLowerCase();
+        const phoneStr = String(c.phone || '').toLowerCase();
+        const phoneDigits = phoneStr.replace(/-/g, '');
+        return nameStr.includes(q) || phoneStr.includes(q) || (qDigits && phoneDigits.includes(qDigits));
+      });
       if (matches.length === 0) {
         dd.classList.add('hidden');
         return;
       }
-      dd.innerHTML = matches.map(c => `
-        <div onclick="selectAptCustomer('${c.id}', '${c.name}', '${c.phone}')" class="px-3.5 py-2.5 hover:bg-cream-100 cursor-pointer text-sm flex justify-between">
-          <span class="font-semibold text-wood-900">${c.name}</span>
-          <span class="text-xs text-wood-500">${c.phone} · ${c.grade}</span>
-        </div>
-      `).join('');
+      dd.innerHTML = `
+        <div class="px-3.5 py-1.5 bg-cream-100 text-[11px] font-semibold text-wood-600">기존 회원 목록 (${matches.length}명) — 클릭하여 선택</div>
+        ${matches.map(c => `
+          <div onmousedown="event.preventDefault(); selectAptCustomer('${c.id}')" class="px-3.5 py-2.5 hover:bg-cream-100 cursor-pointer text-sm flex items-center justify-between gap-2 transition">
+            <div class="min-w-0">
+              <span class="font-bold text-wood-900">${c.name}</span>
+              ${c.skinType ? `<span class="ml-1.5 text-[11px] text-wood-500">${c.skinType}</span>` : ''}
+            </div>
+            <span class="text-xs text-wood-500 shrink-0">${c.phone || '연락처 없음'} · ${c.grade || ''}</span>
+          </div>
+        `).join('')}
+      `;
       dd.classList.remove('hidden');
     }
 
-    function selectAptCustomer(id, name, phone) {
-      document.getElementById('aptCustomerId').value = id;
-      document.getElementById('aptCustomerName').value = name;
-      document.getElementById('aptCustomerPhone').value = phone;
-      document.getElementById('aptCustomerDropdown').classList.add('hidden');
+    function selectAptCustomer(id) {
+      const c = state.customers.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('aptCustomerId').value = c.id;
+      document.getElementById('aptCustomerName').value = c.name || '';
+      document.getElementById('aptCustomerPhone').value = c.phone || '';
+      const badgeEl = document.getElementById('aptCustomerSelectedBadge');
+      if (badgeEl) badgeEl.classList.remove('hidden');
+      const dd = document.getElementById('aptCustomerDropdown');
+      if (dd) dd.classList.add('hidden');
     }
 
     function onAptProgramChange() {
