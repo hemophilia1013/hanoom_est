@@ -600,12 +600,12 @@
   </main>
 
   <!-- ==================== MODALS CONTAINER ==================== -->
-  <div id="modalOverlay" class="fixed inset-0 bg-wood-900/50 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4 overflow-y-auto">
+  <div id="modalOverlay" onclick="if (event.target === this) closeModal()" class="fixed inset-0 bg-wood-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4 overflow-y-auto">
     <div id="modalContent" class="bg-white rounded-2xl border border-cream-300 shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto fade-in"></div>
   </div>
 
   <!-- Custom Confirm Modal -->
-  <div id="confirmOverlay" class="fixed inset-0 bg-wood-900/50 backdrop-blur-xs z-[60] hidden flex items-center justify-center p-4">
+  <div id="confirmOverlay" onclick="if (event.target === this) closeConfirmModal(false)" class="fixed inset-0 bg-wood-900/50 backdrop-blur-xs z-[60] hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl border border-cream-300 shadow-xl w-full max-w-sm p-6 fade-in">
       <h4 id="confirmTitle" class="text-base font-bold text-wood-900">확인</h4>
       <p id="confirmMessage" class="text-sm text-wood-600 mt-2 leading-relaxed"></p>
@@ -974,33 +974,132 @@ function jsonResponse(obj) {
     let selectedPnlMonth = TODAY.slice(0, 7);
     let confirmCallback = null;
 
+    function safeStorageGet(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch (e) {
+        console.warn('Storage unavailable:', e);
+      }
+    }
+
+    function safeStorageRemove(key) {
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {}
+    }
+
+    function normalizeState(data) {
+      const base = data && typeof data === 'object' ? data : {};
+      const arr = key => (Array.isArray(base[key]) ? base[key] : []);
+      return {
+        programs: arr('programs').map(p => {
+          let cp = p.customPrices;
+          if (typeof cp === 'string' && cp.trim()) {
+            try { cp = JSON.parse(cp); } catch (e) { cp = []; }
+          }
+          return {
+            ...p,
+            name: String(p.name || ''),
+            category: String(p.category || '페이셜'),
+            duration: Number(p.duration) || 60,
+            priceSingle: Number(p.priceSingle) || 0,
+            price3: Number(p.price3) || 0,
+            price5: Number(p.price5) || 0,
+            price10: Number(p.price10) || 0,
+            customPrices: Array.isArray(cp) ? cp : []
+          };
+        }),
+        customers: arr('customers').map(c => ({
+          ...c,
+          name: String(c.name || ''),
+          phone: String(c.phone || ''),
+          grade: String(c.grade || '일반'),
+          skinType: String(c.skinType || '복합성'),
+          allergies: String(c.allergies || '특이사항 없음'),
+          source: String(c.source || '기타'),
+          createdAt: String(c.createdAt || TODAY)
+        })),
+        tickets: arr('tickets').map(t => ({
+          ...t,
+          name: String(t.name || ''),
+          purchaseDate: String(t.purchaseDate || TODAY),
+          status: String(t.status || 'active')
+        })),
+        appointments: arr('appointments').map(a => ({
+          ...a,
+          customerName: String(a.customerName || ''),
+          customerPhone: String(a.customerPhone || ''),
+          date: String(a.date || TODAY),
+          startTime: String(a.startTime || '11:00'),
+          duration: Number(a.duration) || 60,
+          programName: String(a.programName || '맞춤 관리'),
+          status: String(a.status || '예약확정')
+        })),
+        charts: arr('charts').map(ch => ({
+          ...ch,
+          date: String(ch.date || TODAY),
+          programName: String(ch.programName || ''),
+          paymentMethod: String(ch.paymentMethod || '카드'),
+          skinCondition: String(ch.skinCondition || '')
+        })),
+        inventory: arr('inventory').map(i => ({
+          ...i,
+          category: String(i.category || '시술용'),
+          name: String(i.name || ''),
+          brand: String(i.brand || ''),
+          unit: String(i.unit || '개'),
+          currentStock: Number(i.currentStock) || 0,
+          safetyStock: Number(i.safetyStock) || 0,
+          unitPrice: Number(i.unitPrice) || 0
+        })),
+        inventoryLogs: arr('inventoryLogs').map(l => ({
+          ...l,
+          date: String(l.date || TODAY),
+          itemName: String(l.itemName || ''),
+          type: String(l.type || '출고')
+        })),
+        productSales: arr('productSales').map(p => ({
+          ...p,
+          date: String(p.date || TODAY),
+          productName: String(p.productName || ''),
+          paymentMethod: String(p.paymentMethod || '카드')
+        })),
+        expenses: arr('expenses').map(e => ({
+          ...e,
+          date: String(e.date || TODAY),
+          category: String(e.category || '기타지출'),
+          name: String(e.name || '')
+        }))
+      };
+    }
+
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = safeStorageGet(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.customers)) {
-            if (!Array.isArray(parsed.productSales)) parsed.productSales = [];
-            if (!Array.isArray(parsed.expenses)) parsed.expenses = [];
-            return parsed;
+            return normalizeState(parsed);
           }
         }
       } catch (e) {
         console.warn('LocalStorage load failed, resetting to sample data:', e);
       }
-      const sample = createSampleData();
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(sample));
-      } catch (e) {}
+      const sample = normalizeState(createSampleData());
+      safeStorageSet(STORAGE_KEY, JSON.stringify(sample));
       return sample;
     }
 
     function saveState(syncRemote = true) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        console.error('LocalStorage save failed:', e);
-      }
+      safeStorageSet(STORAGE_KEY, JSON.stringify(state));
       if (syncRemote && getGasUrl()) {
         syncWithGAS('push', true);
       }
@@ -1029,7 +1128,7 @@ function jsonResponse(obj) {
      * 3. GOOGLE APPS SCRIPT (GAS) SYNC LOGIC
      *************************************************************************/
     function getGasUrl() {
-      return localStorage.getItem(GAS_URL_KEY) || '';
+      return safeStorageGet(GAS_URL_KEY) || '';
     }
 
     function updateSyncUI(status, detailText = '') {
@@ -1084,15 +1183,8 @@ function jsonResponse(obj) {
             ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses'].forEach(k => {
               if (Array.isArray(json.data[k])) state[k] = json.data[k];
             });
-            // Parse customPrices JSON string from Google Sheets if needed
-            state.programs = (state.programs || []).map(p => {
-              let cp = p.customPrices;
-              if (typeof cp === 'string' && cp.trim()) {
-                try { cp = JSON.parse(cp); } catch (e) { cp = []; }
-              }
-              return { ...p, price3: Number(p.price3) || 0, customPrices: Array.isArray(cp) ? cp : [] };
-            });
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            state = normalizeState(state);
+            safeStorageSet(STORAGE_KEY, JSON.stringify(state));
             const nowStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
             updateSyncUI('connected', `마지막 동기화: ${nowStr}`);
             renderAllCurrent();
@@ -1125,7 +1217,7 @@ function jsonResponse(obj) {
     function saveGasUrl() {
       const input = document.getElementById('gasUrlInput').value.trim();
       if (!input) {
-        localStorage.removeItem(GAS_URL_KEY);
+        safeStorageRemove(GAS_URL_KEY);
         updateSyncUI('local', '로컬 저장 모드로 전환됨');
         showToast('GAS 연동이 해제되었습니다. 로컬 모드로 동작합니다.', 'info');
         return;
@@ -1134,7 +1226,7 @@ function jsonResponse(obj) {
         showToast('올바른 Google Apps Script 웹 앱 URL을 입력해 주세요.', 'error');
         return;
       }
-      localStorage.setItem(GAS_URL_KEY, input);
+      safeStorageSet(GAS_URL_KEY, input);
       showToast('GAS URL이 저장되었습니다. 연결을 테스트합니다...', 'success');
       syncWithGAS('pull');
     }
@@ -1218,23 +1310,31 @@ function jsonResponse(obj) {
     }
 
     function openModal(html) {
+      const overlay = document.getElementById('modalOverlay');
       document.getElementById('modalContent').innerHTML = html;
-      document.getElementById('modalOverlay').classList.remove('hidden');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
     }
 
     function closeModal() {
-      document.getElementById('modalOverlay').classList.add('hidden');
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
     }
 
     function showConfirm(title, message, onConfirm) {
+      const overlay = document.getElementById('confirmOverlay');
       document.getElementById('confirmTitle').textContent = title;
       document.getElementById('confirmMessage').textContent = message;
       confirmCallback = onConfirm;
-      document.getElementById('confirmOverlay').classList.remove('hidden');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
     }
 
     function closeConfirmModal(confirmed) {
-      document.getElementById('confirmOverlay').classList.add('hidden');
+      const overlay = document.getElementById('confirmOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
       if (confirmed && typeof confirmCallback === 'function') {
         confirmCallback();
       }
@@ -1452,6 +1552,8 @@ function jsonResponse(obj) {
     }
 
     function renderDashboardCharts() {
+      if (typeof Chart === 'undefined') return;
+      try {
       // 1. Sales Trend Chart
       const labels = [];
       const values = [];
@@ -1550,6 +1652,9 @@ function jsonResponse(obj) {
           }
         }
       });
+      } catch (err) {
+        console.warn('Dashboard chart render skipped:', err);
+      }
     }
 
     function renderSourceAndReferralStats() {
@@ -1565,87 +1670,28 @@ function jsonResponse(obj) {
 
       if (sourceStatsChartInstance) sourceStatsChartInstance.destroy();
       const ctxSrc = document.getElementById('sourceStatsChart')?.getContext('2d');
-      if (ctxSrc) {
-        sourceStatsChartInstance = new Chart(ctxSrc, {
-          type: 'doughnut',
-          data: {
-            labels: sortedSources.length ? sortedSources.map(x => x[0]) : ['데이터 없음'],
-            datasets: [{
-              data: sortedSources.length ? sortedSources.map(x => x[1]) : [1],
-              backgroundColor: palette,
-              borderWidth: 2,
-              borderColor: '#FFFFFF'
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            cutout: '58%',
-            plugins: { legend: { display: false } }
-          }
-        });
-      }
-
-      const listEl = document.getElementById('sourceStatsList');
-      if (listEl) {
-        listEl.innerHTML = sortedSources.map(([src, cnt], idx) => {
-          const pct = Math.round((cnt / totalCust) * 100);
-          return `
-            <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-cream-50">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${palette[idx % palette.length]}"></span>
-                <span class="font-medium text-wood-800 truncate">${src}</span>
-              </div>
-              <span class="font-bold text-wood-900 shrink-0">${cnt}명 (${pct}%)</span>
-            </div>
-          `;
-        }).join('');
-      }
-
-      // 2. Referral ranking stats
-      const referredCustomers = state.customers.filter(c => c.source === '지인 소개' || c.referrerName);
-      const badgeEl = document.getElementById('referralTotalBadge');
-      if (badgeEl) badgeEl.textContent = `지인유입 ${referredCustomers.length}명`;
-
-      const refMap = {};
-      referredCustomers.forEach(c => {
-        const key = c.referrerId || (c.referrerName ? `ext_${c.referrerName}` : '');
-        if (!key) return;
-        if (!refMap[key]) {
-          const refCust = c.referrerId ? state.customers.find(x => x.id === c.referrerId) : null;
-          refMap[key] = {
-            id: refCust ? refCust.id : '',
-            name: refCust ? refCust.name : c.referrerName,
-            isMember: !!refCust,
-            referredNames: []
-          };
-        }
-        refMap[key].referredNames.push(c.name);
-      });
-
-      const ranking = Object.values(refMap).sort((a, b) => b.referredNames.length - a.referredNames.length);
-      const rankEl = document.getElementById('referralRankingList');
-      if (rankEl) {
-        if (ranking.length === 0) {
-          rankEl.innerHTML = `<div class="py-8 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">아직 기록된 지인 추천 내역이 없습니다.<br/>회원 등록/수정 시 유입경로를 '지인 소개'로 선택해 추천인을 입력해 보세요.</div>`;
-        } else {
-          rankEl.innerHTML = ranking.map((r, idx) => `
-            <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                  <span class="w-5 h-5 rounded-full ${idx === 0 ? 'bg-amber-400 text-white' : 'bg-cream-300 text-wood-800'} text-[11px] font-bold flex items-center justify-center shrink-0">${idx + 1}</span>
-                  <button onclick="${r.id ? `navigate('customers', '${r.id}')` : ''}" class="font-bold text-sm text-wood-900 ${r.id ? 'hover:underline' : ''}">${r.name}</button>
-                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">${r.referredNames.length}명 추천</span>
-                </div>
-                <p class="text-[11px] text-wood-500 mt-1 truncate">추천 고객: ${r.referredNames.join(', ')}</p>
-              </div>
-              ${r.isMember ? `
-                <button onclick="openServiceGrantModal('${r.id}', '지인 추천 감사 서비스')" class="px-3 py-1.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold shrink-0 transition">
-                  서비스 지원
-                </button>
-              ` : `<span class="text-[11px] text-wood-400 shrink-0">외부 지인</span>`}
-            </div>
-          `).join('');
+      if (typeof Chart !== 'undefined' && ctxSrc) {
+        try {
+          sourceStatsChartInstance = new Chart(ctxSrc, {
+            type: 'doughnut',
+            data: {
+              labels: sortedSources.length ? sortedSources.map(x => x[0]) : ['데이터 없음'],
+              datasets: [{
+                data: sortedSources.length ? sortedSources.map(x => x[1]) : [1],
+                backgroundColor: palette,
+                borderWidth: 2,
+                borderColor: '#FFFFFF'
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '58%',
+              plugins: { legend: { display: false } }
+            }
+          });
+        } catch (err) {
+          console.warn('Source chart render skipped:', err);
         }
       }
     }
@@ -2935,115 +2981,37 @@ function jsonResponse(obj) {
         customerSkinScoreChartInstance.destroy();
         customerSkinScoreChartInstance = null;
       }
+      if (typeof Chart === 'undefined') return;
       const canvas = document.getElementById('customerSkinScoreChart');
       if (!canvas) return;
       const scored = [...custCharts].filter(ch => ch.scoreMoisture || ch.scoreRedness || ch.scoreTrouble).reverse();
       if (scored.length === 0) return;
 
-      customerSkinScoreChartInstance = new Chart(canvas.getContext('2d'), {
-        type: 'line',
-        data: {
-          labels: scored.map(s => s.date.slice(5)),
-          datasets: [
-            { label: '수분도', data: scored.map(s => Number(s.scoreMoisture) || 0), borderColor: '#3B82F6', backgroundColor: '#3B82F6', tension: 0.3, borderWidth: 2, pointRadius: 4 },
-            { label: '진정(홍조개선)', data: scored.map(s => Number(s.scoreRedness) || 0), borderColor: '#4F6F52', backgroundColor: '#4F6F52', tension: 0.3, borderWidth: 2, pointRadius: 4 },
-            { label: '트러블 개선', data: scored.map(s => Number(s.scoreTrouble) || 0), borderColor: '#8B6F56', backgroundColor: '#8B6F56', tension: 0.3, borderWidth: 2, pointRadius: 4 }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#F3ECE1' } },
-            x: { grid: { display: false } }
+      try {
+        customerSkinScoreChartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: scored.map(s => String(s.date || '').slice(5)),
+            datasets: [
+              { label: '수분도', data: scored.map(s => Number(s.scoreMoisture) || 0), borderColor: '#3B82F6', backgroundColor: '#3B82F6', tension: 0.3, borderWidth: 2, pointRadius: 4 },
+              { label: '진정(홍조개선)', data: scored.map(s => Number(s.scoreRedness) || 0), borderColor: '#4F6F52', backgroundColor: '#4F6F52', tension: 0.3, borderWidth: 2, pointRadius: 4 },
+              { label: '트러블 개선', data: scored.map(s => Number(s.scoreTrouble) || 0), borderColor: '#8B6F56', backgroundColor: '#8B6F56', tension: 0.3, borderWidth: 2, pointRadius: 4 }
+            ]
           },
-          plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { min: 0, max: 10, ticks: { stepSize: 2 }, grid: { color: '#F3ECE1' } },
+              x: { grid: { display: false } }
+            },
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+            }
           }
-        }
-      });
-    }
-
-    function openCustomerModal(editId = null) {
-      const c = editId ? state.customers.find(x => x.id === editId) : null;
-      openModal(`
-        <form onsubmit="saveCustomer(event, '${editId || ''}')" class="p-6 space-y-4">
-          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
-            <h3 class="text-lg font-bold text-wood-900">${c ? '회원 정보 수정' : '신규 회원 등록'}</h3>
-            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">이름 *</label>
-              <input id="custName" value="${c ? c.name : ''}" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">연락처 *</label>
-              <input id="custPhone" value="${c ? c.phone : ''}" required placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">생년월일</label>
-              <input id="custBirth" type="date" value="${c ? (c.birthDate || '') : ''}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">유입 경로</label>
-              <select id="custSource" onchange="toggleReferrerInput()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['네이버 예약', '인스타그램', '지인 소개', '워크인', '당근/지역카페', '기타'].map(s => `<option ${c && c.source === s ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div id="custReferrerWrap" class="${c && c.source === '지인 소개' ? '' : 'hidden'} p-3.5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
-            <label class="block text-xs font-bold text-amber-900">추천해 준 지인 선택 또는 직접 입력</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select id="custReferrerSelect" onchange="onReferrerSelectChange()" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs outline-none">
-                <option value="">기존 회원에서 선택...</option>
-                ${state.customers.filter(x => !c || x.id !== c.id).map(x => `<option value="${x.id}" data-name="${x.name}" ${c && c.referrerId === x.id ? 'selected' : ''}>${x.name} (${x.phone})</option>`).join('')}
-              </select>
-              <input id="custReferrerName" value="${c ? (c.referrerName || '') : ''}" placeholder="또는 지인 이름 직접 입력" class="w-full px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs outline-none" />
-            </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">회원 등급/상태</label>
-              <select id="custGrade" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['신규', '일반', '관리권보유', 'VIP', '휴면'].map(g => `<option ${(c ? c.grade : '신규') === g ? 'selected' : ''}>${g}</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">피부 타입</label>
-              <select id="custSkinType" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['건성', '지성', '복합성', '민감성', '건성/민감성', '트러블/지성'].map(s => `<option ${(c ? c.skinType : '복합성') === s ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-rose-700 mb-1">알레르기 / 시술 주의사항 (임신, 켈로이드, 오일 민감도 등)</label>
-            <input id="custAllergies" value="${c ? (c.allergies || '') : ''}" placeholder="특이사항 없으면 비워두세요" class="w-full px-3.5 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm outline-none" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">고객 메모</label>
-            <textarea id="custMemo" rows="2" placeholder="선호 압, 온열 베드, 특이사항 등" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">${c ? (c.memo || '') : ''}</textarea>
-          </div>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">저장</button>
-          </div>
-        </form>
-      `);
-    }
-
-    function toggleReferrerInput() {
-      const src = document.getElementById('custSource')?.value;
-      document.getElementById('custReferrerWrap')?.classList.toggle('hidden', src !== '지인 소개');
-    }
-
-    function onReferrerSelectChange() {
-      const sel = document.getElementById('custReferrerSelect');
-      const opt = sel.options[sel.selectedIndex];
-      if (opt && opt.dataset.name) {
-        document.getElementById('custReferrerName').value = opt.dataset.name;
+        });
+      } catch (err) {
+        console.warn('Skin score chart render skipped:', err);
       }
     }
 
@@ -4003,17 +3971,17 @@ function jsonResponse(obj) {
     };
 
     function getGeminiApiKey() {
-      return localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+      return safeStorageGet(GEMINI_KEY_STORAGE) || '';
     }
 
     function saveGeminiApiKey() {
       const val = (document.getElementById('geminiApiKeyInput')?.value || '').trim();
       if (!val) {
-        localStorage.removeItem(GEMINI_KEY_STORAGE);
+        safeStorageRemove(GEMINI_KEY_STORAGE);
         showToast('Gemini API 키가 초기화되었습니다.', 'info');
         return;
       }
-      localStorage.setItem(GEMINI_KEY_STORAGE, val);
+      safeStorageSet(GEMINI_KEY_STORAGE, val);
       showToast('Gemini API 키가 현재 기기에 안전하게 저장되었습니다.');
     }
 
@@ -5581,15 +5549,26 @@ function jsonResponse(obj) {
     /*************************************************************************
      * 10. INITIALIZATION
      *************************************************************************/
-    window.addEventListener('DOMContentLoaded', () => {
-      if (getGasUrl()) {
-        updateSyncUI('connected', 'GAS URL 연결됨');
-        syncWithGAS('pull', true);
-      } else {
-        updateSyncUI('local', '로컬 샘플 데이터 모드');
+    function initApp() {
+      try {
+        if (getGasUrl()) {
+          updateSyncUI('connected', 'GAS URL 연결됨');
+          syncWithGAS('pull', true);
+        } else {
+          updateSyncUI('local', '로컬 샘플 데이터 모드');
+        }
+        renderAllCurrent();
+      } catch (err) {
+        console.error('App init error:', err);
+        showToast('초기화 중 오류가 발생했습니다: ' + (err.message || err), 'error');
       }
-      renderAllCurrent();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 </html>
