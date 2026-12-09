@@ -1376,10 +1376,68 @@ function jsonResponse(obj) {
         </div>
       `;
 
+      renderUpcomingAppointments();
       renderDashboardCharts();
       renderSourceAndReferralStats();
       renderRetentionAlerts();
       renderMonthlyPnL();
+    }
+
+    function renderUpcomingAppointments() {
+      const container = document.getElementById('upcomingAppointmentsContainer');
+      const countBadge = document.getElementById('upcomingApptsCountBadge');
+      if (!container) return;
+
+      const upcoming = state.appointments
+        .filter(a => a.date > TODAY && a.status !== '취소' && a.status !== '노쇼' && a.status !== '관리완료')
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+
+      if (countBadge) countBadge.textContent = `총 ${upcoming.length}건`;
+
+      if (upcoming.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-cream-50 rounded-xl border border-dashed border-cream-300">
+            <p class="text-xs text-wood-500">내일 이후로 예정된 관리 예약이 없습니다.</p>
+            <button onclick="openAppointmentModal()" class="mt-2.5 px-3.5 py-1.5 rounded-xl bg-wood-500 text-white text-xs font-medium">+ 예약 등록하기</button>
+          </div>`;
+        return;
+      }
+
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+      const todayMs = new Date(`${TODAY}T00:00:00`).getTime();
+
+      container.innerHTML = upcoming.map(a => {
+        const dt = new Date(`${a.date}T00:00:00`);
+        const diffDays = Math.round((dt.getTime() - todayMs) / (1000 * 60 * 60 * 24));
+        const dDayLabel = diffDays === 1 ? '내일' : `D-${diffDays}`;
+        const dateShort = `${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})`;
+        const cust = state.customers.find(c => c.id === a.customerId);
+        const hasAllergy = cust && cust.allergies && cust.allergies !== '특이사항 없음';
+
+        return `
+          <div onclick="${a.customerId ? `navigate('customers', '${a.customerId}')` : `showToast('미등록 고객입니다. 회원을 먼저 등록해 주세요.', 'info')`}" class="cursor-pointer p-3.5 rounded-xl bg-cream-50 border border-cream-200 hover:border-wood-400 hover:bg-cream-100/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" title="클릭하여 회원 관리 차트로 이동">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-center shrink-0 min-w-[78px]">
+                <div class="text-[11px] font-bold text-wood-600">${dateShort}</div>
+                <div class="text-xs font-bold text-wood-900 mt-0.5">${a.startTime}</div>
+              </div>
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${diffDays === 1 ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'}">${dDayLabel}</span>
+                  <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
+                </div>
+                <p class="text-xs font-medium text-wood-700 truncate">${a.programName} (${a.duration}분)${a.requestNote ? ` · <span class="text-wood-500 font-normal">${a.requestNote}</span>` : ''}</p>
+                ${hasAllergy ? `<p class="text-[11px] text-rose-700 truncate">⚠ ${cust.allergies}</p>` : ''}
+              </div>
+            </div>
+            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <button onclick="openMessageTemplateModal('${a.id}', '${a.customerId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-medium" title="카카오톡/문자 알림 복사">알림문자</button>
+              <button onclick="openAppointmentModal(null, '${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-wood-600 hover:bg-cream-100 text-xs font-medium">수정</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function setSalesChartMode(mode) {
@@ -3415,6 +3473,23 @@ function jsonResponse(obj) {
       let progId = document.getElementById('chtProgId').value;
       const progSearchText = (document.getElementById('chtProgSearch')?.value || '').trim();
       let prog = state.programs.find(p => p.id === progId);
+      if (!prog && progSearchText) {
+        prog = state.programs.find(p => p.name.toLowerCase() === progSearchText.toLowerCase());
+        if (prog) progId = prog.id;
+      }
+      const payMethod = document.getElementById('chtPay').value;
+      const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
+      const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
+      const amount = (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
+      let ticketId = '';
+      if (payMethod === '정액권차감') {
+        ticketId = document.getElementById('chtTicketId')?.value || '';
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (t && t.type === 'amount') {
+          t.remainingAmount = Math.max(0, t.remainingAmount - amount);
+          if (t.remainingAmount <= 0) t.status = 'used';
+        }
+      }
       const nextVisitDate = document.getElementById('chtNext').value;
 
       state.charts.unshift({
@@ -4194,64 +4269,67 @@ function jsonResponse(obj) {
             unit: String(item.unit || '').trim() || '개',
             currentStock: defaultStock,
             safetyStock: defaultSafety
-      renderUpcomingAppointments();
-      renderDashboardCharts();
-      renderSourceAndReferralStats();
-      renderRetentionAlerts();
-      renderMonthlyPnL();
+          };
+        }).filter(i => i.name);
+
+        const dupCount = photoImportState.items.filter(i => i.isDuplicate).length;
+        renderPhotoImportResults();
+        showToast(
+          dupCount > 0
+            ? `${photoImportState.items.length}개 인식 완료 (이미 등록된 동일 제품 ${dupCount}건은 자동 제외됨)`
+            : `${photoImportState.items.length}개의 제품을 인식했습니다. 확인 후 일괄 등록하세요!`
+        );
+      } catch (err) {
+        const msg = err.message || 'AI 사진 인식에 실패했습니다.';
+        showToast(msg.includes('API key') || msg.includes('403') || msg.includes('400')
+          ? 'API 키 확인 필요: GitHub Pages에서는 [프로그램 & 연동 설정]에 Gemini API 키를 입력해 주세요.'
+          : msg, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<span>AI로 제품명(용량) · 가격 다시 읽기</span>`;
+      }
     }
 
-    function renderUpcomingAppointments() {
-      const container = document.getElementById('upcomingAppointmentsContainer');
-      const countBadge = document.getElementById('upcomingApptsCountBadge');
-      if (!container) return;
+    function renderPhotoImportResults() {
+      const wrap = document.getElementById('photoImportResultsWrap');
+      const listEl = document.getElementById('photoImportItemsList');
+      const countEl = document.getElementById('photoImportCountLabel');
+      const saveBtn = document.getElementById('btnSavePhotoImported');
 
-      const upcoming = state.appointments
-        .filter(a => a.date > TODAY && a.status !== '취소' && a.status !== '노쇼' && a.status !== '관리완료')
-        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+      wrap.classList.remove('hidden');
+      const selectedCount = photoImportState.items.filter(i => i.selected && !isDuplicateInventoryItem(i.name, i.category)).length;
+      countEl.textContent = `인식된 품목 (${selectedCount} / ${photoImportState.items.length}건 선택됨)`;
+      saveBtn.disabled = selectedCount === 0;
 
-      if (countBadge) countBadge.textContent = `총 ${upcoming.length}건`;
-
-      if (upcoming.length === 0) {
-        container.innerHTML = `
-          <div class="text-center py-8 bg-cream-50 rounded-xl border border-dashed border-cream-300">
-            <p class="text-xs text-wood-500">내일 이후로 예정된 관리 예약이 없습니다.</p>
-            <button onclick="openAppointmentModal()" class="mt-2.5 px-3.5 py-1.5 rounded-xl bg-wood-500 text-white text-xs font-medium">+ 예약 등록하기</button>
-          </div>`;
-        return;
-      }
-
-      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
-      const todayMs = new Date(`${TODAY}T00:00:00`).getTime();
-
-      container.innerHTML = upcoming.map(a => {
-        const dt = new Date(`${a.date}T00:00:00`);
-        const diffDays = Math.round((dt.getTime() - todayMs) / (1000 * 60 * 60 * 24));
-        const dDayLabel = diffDays === 1 ? '내일' : `D-${diffDays}`;
-        const dateShort = `${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})`;
-        const cust = state.customers.find(c => c.id === a.customerId);
-        const hasAllergy = cust && cust.allergies && cust.allergies !== '특이사항 없음';
-
+      listEl.innerHTML = photoImportState.items.map((item, idx) => {
+        const isDup = isDuplicateInventoryItem(item.name, item.category);
         return `
-          <div onclick="${a.customerId ? `navigate('customers', '${a.customerId}')` : `showToast('미등록 고객입니다. 회원을 먼저 등록해 주세요.', 'info')`}" class="cursor-pointer p-3.5 rounded-xl bg-cream-50 border border-cream-200 hover:border-wood-400 hover:bg-cream-100/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" title="클릭하여 회원 관리 차트로 이동">
-            <div class="flex items-start gap-3 min-w-0">
-              <div class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-center shrink-0 min-w-[78px]">
-                <div class="text-[11px] font-bold text-wood-600">${dateShort}</div>
-                <div class="text-xs font-bold text-wood-900 mt-0.5">${a.startTime}</div>
-              </div>
-              <div class="min-w-0 space-y-1">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${diffDays === 1 ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'}">${dDayLabel}</span>
-                  <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
-                  <span class="text-[11px] px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
-                </div>
-                <p class="text-xs font-medium text-wood-700 truncate">${a.programName} (${a.duration}분)${a.requestNote ? ` · <span class="text-wood-500 font-normal">${a.requestNote}</span>` : ''}</p>
-                ${hasAllergy ? `<p class="text-[11px] text-rose-700 truncate">⚠ ${cust.allergies}</p>` : ''}
-              </div>
+          <div class="p-3 rounded-xl border ${isDup ? 'bg-amber-50/50 border-amber-200 opacity-75' : (item.selected ? 'bg-cream-50 border-cream-300' : 'bg-stone-50 border-stone-200 opacity-60')} space-y-2">
+            <div class="flex items-center gap-2">
+              <input type="checkbox" ${item.selected && !isDup ? 'checked' : ''} ${isDup ? 'disabled' : ''} onchange="updatePhotoImportField(${idx}, 'selected', this.checked)" class="rounded text-wood-600 shrink-0" />
+              <select onchange="updatePhotoImportField(${idx}, 'category', this.value)" class="px-2 py-1 rounded-lg bg-white border border-cream-300 text-[11px] font-bold text-wood-700 outline-none shrink-0">
+                <option value="판매용" ${item.category === '판매용' ? 'selected' : ''}>판매용</option>
+                <option value="시술용" ${item.category === '시술용' ? 'selected' : ''}>시술용</option>
+              </select>
+              <input value="${item.name.replace(/"/g, '&quot;')}" oninput="updatePhotoImportField(${idx}, 'name', this.value)" placeholder="제품명(용량)" class="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-white border border-cream-300 text-xs font-bold text-wood-900 outline-none" />
+              ${isDup ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">이미 등록됨</span>` : ''}
             </div>
-            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-              <button onclick="openMessageTemplateModal('${a.id}', '${a.customerId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-medium" title="카카오톡/문자 알림 복사">알림문자</button>
-              <button onclick="openAppointmentModal(null, '${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-wood-600 hover:bg-cream-100 text-xs font-medium">수정</button>
+            <div class="grid grid-cols-3 gap-1.5 pl-6">
+              <div>
+                <label class="block text-[10px] text-wood-500">브랜드</label>
+                <input value="${(item.brand || '').replace(/"/g, '&quot;')}" oninput="updatePhotoImportField(${idx}, 'brand', this.value)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-wood-500">${item.category === '판매용' ? '판매가(원)' : '사업자단가(원)'}</label>
+                <input type="number" min="0" value="${item.unitPrice}" oninput="updatePhotoImportField(${idx}, 'unitPrice', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs font-semibold outline-none" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-wood-500">초기재고 / 단위</label>
+                <div class="flex gap-1">
+                  <input type="number" min="0" value="${item.currentStock}" oninput="updatePhotoImportField(${idx}, 'currentStock', Number(this.value) || 0)" class="w-1/2 px-1.5 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+                  <input value="${(item.unit || '개').replace(/"/g, '&quot;')}" oninput="updatePhotoImportField(${idx}, 'unit', this.value)" class="w-1/2 px-1.5 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+                </div>
+              </div>
             </div>
           </div>
         `;
