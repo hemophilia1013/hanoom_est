@@ -256,16 +256,30 @@
 
       <!-- Today Timeline & Quick Insights -->
       <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <!-- Today's Appointment Timeline -->
-        <div class="xl:col-span-2 bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
-          <div class="flex items-center justify-between mb-4">
-            <div>
-              <h3 class="text-base font-bold text-wood-900">오늘의 예약 타임라인</h3>
-              <p class="text-xs text-wood-500 mt-0.5">직전 관리 메모와 알레르기 주의사항을 바로 확인하세요.</p>
+        <!-- Today's Appointment Timeline & Upcoming Appointments -->
+        <div class="xl:col-span-2 space-y-6">
+          <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-base font-bold text-wood-900">오늘의 예약 타임라인</h3>
+                <p class="text-xs text-wood-500 mt-0.5">직전 관리 메모와 알레르기 주의사항을 바로 확인하세요.</p>
+              </div>
+              <button onclick="navigate('calendar')" class="text-xs font-medium text-wood-600 hover:text-wood-900 px-3 py-1.5 rounded-lg bg-cream-100">전체 캘린더 &rarr;</button>
             </div>
-            <button onclick="navigate('calendar')" class="text-xs font-medium text-wood-600 hover:text-wood-900 px-3 py-1.5 rounded-lg bg-cream-100">전체 캘린더 &rarr;</button>
+            <div id="todayTimelineContainer" class="space-y-3"></div>
           </div>
-          <div id="todayTimelineContainer" class="space-y-3"></div>
+
+          <!-- Upcoming Remaining Appointments -->
+          <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4 gap-2">
+              <div>
+                <h3 class="text-base font-bold text-wood-900">앞으로 남은 관리 예약</h3>
+                <p class="text-xs text-wood-500 mt-0.5">내일 이후 예정된 예약 일정(확정·대기)을 날짜순으로 확인하세요.</p>
+              </div>
+              <span id="upcomingApptsCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-cream-200 text-wood-800 shrink-0">0건</span>
+            </div>
+            <div id="upcomingAppointmentsContainer" class="space-y-2.5 max-h-80 overflow-y-auto pr-1"></div>
+          </div>
         </div>
 
         <!-- Customer Ratio & Popular Programs -->
@@ -2330,7 +2344,7 @@ function jsonResponse(obj) {
                 <input id="compHomecare" placeholder="예: 보습 크림 레이어링 권장" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-wood-600 mb-1">다음 권장 방문일</label>
+                <label class="block text-xs font-semibold text-wood-600 mb-1">다음 권장 방문일 <span class="text-[10px] font-normal text-amber-700">(캘린더 예약대기 자동등록)</span></label>
                 <input id="compNextVisit" type="date" value="${addDays(a.date, 14)}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
               </div>
             </div>
@@ -2440,6 +2454,8 @@ function jsonResponse(obj) {
       // 2. Update Appointment Status
       a.status = '관리완료';
 
+      const nextVisitDate = document.getElementById('compNextVisit').value;
+
       // 3. Add to Customer Digital Chart History
       state.charts.unshift({
         id: genId('cht'),
@@ -2455,12 +2471,24 @@ function jsonResponse(obj) {
         skinCondition: document.getElementById('compSkinCondition').value.trim() || '특이사항 없음',
         productsUsed: document.getElementById('compProducts').value.trim() || '-',
         homecareGuide: document.getElementById('compHomecare').value.trim() || '-',
-        nextVisitDate: document.getElementById('compNextVisit').value,
+        nextVisitDate,
         ticketIdUsed: (payMethod === '티켓차감' || payMethod === '정액권차감') ? ticketId : '',
         scoreMoisture: Number(document.getElementById('compScoreMoisture')?.value) || 5,
         scoreRedness: Number(document.getElementById('compScoreRedness')?.value) || 5,
         scoreTrouble: Number(document.getElementById('compScoreTrouble')?.value) || 5,
         beforeAfterMemo: document.getElementById('compBeforeAfter')?.value.trim() || ''
+      });
+
+      // 3-B. Auto-register pending appointment for recommended next visit date
+      const createdPending = createPendingAppointmentFromNextVisit({
+        customerId: a.customerId,
+        customerName: a.customerName,
+        customerPhone: a.customerPhone,
+        date: nextVisitDate,
+        startTime: a.startTime || '11:00',
+        duration: a.duration || 60,
+        programId: a.programId,
+        programName: a.programName
       });
 
       // 4. Deduct Linked Inventory if checked
@@ -2489,7 +2517,37 @@ function jsonResponse(obj) {
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast('관리 완료 처리되었습니다. 차트·매출·재고가 자동 반영되었습니다.', 'success');
+      showToast(
+        createdPending
+          ? '관리 완료 처리되었으며, 다음 권장 방문일이 캘린더에 [예약대기]로 등록되었습니다.'
+          : '관리 완료 처리되었습니다. 차트·매출·재고가 자동 반영되었습니다.',
+        'success'
+      );
+    }
+
+    function createPendingAppointmentFromNextVisit({ customerId, customerName, customerPhone, date, startTime, duration, programId, programName }) {
+      if (!date) return false;
+      const alreadyExists = state.appointments.some(apt =>
+        apt.date === date &&
+        apt.status !== '취소' &&
+        ((customerId && apt.customerId === customerId) || (!customerId && apt.customerName === customerName))
+      );
+      if (alreadyExists) return false;
+
+      state.appointments.push({
+        id: genId('apt'),
+        customerId: customerId || '',
+        customerName: customerName || '고객',
+        customerPhone: customerPhone || '',
+        date,
+        startTime: startTime || '11:00',
+        duration: Number(duration) || 60,
+        programId: programId || '',
+        programName: programName || '맞춤 관리',
+        status: '예약대기',
+        requestNote: '다음 권장 방문일 자동 등록'
+      });
+      return true;
     }
 
     /*************************************************************************
@@ -3288,7 +3346,7 @@ function jsonResponse(obj) {
               <input id="chtHome" placeholder="권장 홈케어 방법" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">다음 권장 방문일</label>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">다음 권장 방문일 <span class="text-[10px] font-normal text-amber-700">(예약대기 자동등록)</span></label>
               <input id="chtNext" type="date" value="${addDays(TODAY, 14)}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
@@ -3357,24 +3415,7 @@ function jsonResponse(obj) {
       let progId = document.getElementById('chtProgId').value;
       const progSearchText = (document.getElementById('chtProgSearch')?.value || '').trim();
       let prog = state.programs.find(p => p.id === progId);
-      if (!prog && progSearchText) {
-        prog = state.programs.find(p => p.name.toLowerCase() === progSearchText.toLowerCase());
-        if (prog) progId = prog.id;
-      }
-      const payMethod = document.getElementById('chtPay').value;
-      const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
-      const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
-      const amount = (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
-      let ticketId = '';
-
-      if (payMethod === '정액권차감') {
-        ticketId = document.getElementById('chtTicketId')?.value || '';
-        const t = state.tickets.find(x => x.id === ticketId);
-        if (t && t.type === 'amount') {
-          t.remainingAmount = Math.max(0, t.remainingAmount - amount);
-          if (t.remainingAmount <= 0) t.status = 'used';
-        }
-      }
+      const nextVisitDate = document.getElementById('chtNext').value;
 
       state.charts.unshift({
         id: genId('cht'),
@@ -3390,17 +3431,34 @@ function jsonResponse(obj) {
         skinCondition: document.getElementById('chtSkin').value.trim(),
         productsUsed: document.getElementById('chtProd').value.trim() || '-',
         homecareGuide: document.getElementById('chtHome').value.trim() || '-',
-        nextVisitDate: document.getElementById('chtNext').value,
+        nextVisitDate,
         ticketIdUsed: ticketId,
         scoreMoisture: Number(document.getElementById('chtScoreMoisture')?.value) || 5,
         scoreRedness: Number(document.getElementById('chtScoreRedness')?.value) || 5,
         scoreTrouble: Number(document.getElementById('chtScoreTrouble')?.value) || 5,
         beforeAfterMemo: document.getElementById('chtBeforeAfter')?.value.trim() || ''
       });
+
+      const cust = state.customers.find(c => c.id === customerId);
+      const createdPending = createPendingAppointmentFromNextVisit({
+        customerId,
+        customerName: cust ? cust.name : '고객',
+        customerPhone: cust ? (cust.phone || '') : '',
+        date: nextVisitDate,
+        startTime: '11:00',
+        duration: prog ? (prog.duration || 60) : 60,
+        programId: progId,
+        programName: prog ? prog.name : (progSearchText || '맞춤 관리')
+      });
+
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast('디지털 관리 차트가 저장되었습니다.');
+      showToast(
+        createdPending
+          ? '관리 차트가 저장되었으며, 다음 권장 방문일이 캘린더에 [예약대기]로 등록되었습니다.'
+          : '디지털 관리 차트가 저장되었습니다.'
+      );
     }
 
     function deleteChart(id) {
@@ -4136,64 +4194,64 @@ function jsonResponse(obj) {
             unit: String(item.unit || '').trim() || '개',
             currentStock: defaultStock,
             safetyStock: defaultSafety
-          };
-        }).filter(i => i.name);
-
-        const dupCount = photoImportState.items.filter(i => i.isDuplicate).length;
-        renderPhotoImportResults();
-        showToast(
-          dupCount > 0
-            ? `${photoImportState.items.length}개 인식 완료 (이미 등록된 동일 제품 ${dupCount}건은 자동 제외됨)`
-            : `${photoImportState.items.length}개의 품목을 인식했습니다. 내용을 확인 후 일괄 등록하세요!`
-        );
-      } catch (err) {
-        const msg = err.message || 'AI 사진 인식에 실패했습니다.';
-        showToast(msg.includes('API key') || msg.includes('403') || msg.includes('400')
-          ? 'API 키 확인 필요: GitHub Pages에서는 [프로그램 & 연동 설정]에 Gemini API 키를 입력해 주세요.'
-          : msg, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `<span>AI로 제품명(용량) · 가격 다시 읽기</span>`;
-      }
+      renderUpcomingAppointments();
+      renderDashboardCharts();
+      renderSourceAndReferralStats();
+      renderRetentionAlerts();
+      renderMonthlyPnL();
     }
 
-    function renderPhotoImportResults() {
-      const wrap = document.getElementById('photoImportResultsWrap');
-      const listEl = document.getElementById('photoImportItemsList');
-      const countEl = document.getElementById('photoImportCountLabel');
-      const saveBtn = document.getElementById('btnSavePhotoImported');
+    function renderUpcomingAppointments() {
+      const container = document.getElementById('upcomingAppointmentsContainer');
+      const countBadge = document.getElementById('upcomingApptsCountBadge');
+      if (!container) return;
 
-      wrap.classList.remove('hidden');
-      const selectedCount = photoImportState.items.filter(i => i.selected && !isDuplicateInventoryItem(i.name, i.category)).length;
-      countEl.textContent = `인식된 품목 (${selectedCount} / ${photoImportState.items.length}건 선택됨)`;
-      saveBtn.disabled = selectedCount === 0;
+      const upcoming = state.appointments
+        .filter(a => a.date > TODAY && a.status !== '취소' && a.status !== '노쇼' && a.status !== '관리완료')
+        .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
-      listEl.innerHTML = photoImportState.items.map((item, idx) => {
-        const isDup = isDuplicateInventoryItem(item.name, item.category);
+      if (countBadge) countBadge.textContent = `총 ${upcoming.length}건`;
+
+      if (upcoming.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-8 bg-cream-50 rounded-xl border border-dashed border-cream-300">
+            <p class="text-xs text-wood-500">내일 이후로 예정된 관리 예약이 없습니다.</p>
+            <button onclick="openAppointmentModal()" class="mt-2.5 px-3.5 py-1.5 rounded-xl bg-wood-500 text-white text-xs font-medium">+ 예약 등록하기</button>
+          </div>`;
+        return;
+      }
+
+      const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+      const todayMs = new Date(`${TODAY}T00:00:00`).getTime();
+
+      container.innerHTML = upcoming.map(a => {
+        const dt = new Date(`${a.date}T00:00:00`);
+        const diffDays = Math.round((dt.getTime() - todayMs) / (1000 * 60 * 60 * 24));
+        const dDayLabel = diffDays === 1 ? '내일' : `D-${diffDays}`;
+        const dateShort = `${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})`;
+        const cust = state.customers.find(c => c.id === a.customerId);
+        const hasAllergy = cust && cust.allergies && cust.allergies !== '특이사항 없음';
+
         return `
-          <div class="p-3 rounded-xl border ${isDup ? 'bg-amber-50/50 border-amber-200 opacity-75' : (item.selected ? 'bg-cream-50 border-cream-300' : 'bg-stone-50 border-stone-200 opacity-60')} space-y-2">
-            <div class="flex items-center gap-2">
-              <input type="checkbox" ${item.selected && !isDup ? 'checked' : ''} ${isDup ? 'disabled' : ''} onchange="updatePhotoImportField(${idx}, 'selected', this.checked)" class="rounded text-wood-600 shrink-0" />
-              <select onchange="updatePhotoImportField(${idx}, 'category', this.value)" class="px-2 py-1 rounded-lg bg-white border border-cream-300 text-[11px] font-bold text-wood-800 outline-none shrink-0">
-                <option value="판매용" ${item.category === '판매용' ? 'selected' : ''}>판매용</option>
-                <option value="시술용" ${item.category === '시술용' ? 'selected' : ''}>시술용</option>
-              </select>
-              <input value="${item.name.replace(/"/g, '&quot;')}" oninput="updatePhotoImportField(${idx}, 'name', this.value)" placeholder="제품명(용량)" class="flex-1 min-w-0 px-2.5 py-1 rounded-lg bg-white border border-cream-300 text-xs font-bold text-wood-900 outline-none" />
-              ${isDup ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">이미 등록됨</span>` : ''}
+          <div onclick="${a.customerId ? `navigate('customers', '${a.customerId}')` : `showToast('미등록 고객입니다. 회원을 먼저 등록해 주세요.', 'info')`}" class="cursor-pointer p-3.5 rounded-xl bg-cream-50 border border-cream-200 hover:border-wood-400 hover:bg-cream-100/70 transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" title="클릭하여 회원 관리 차트로 이동">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-center shrink-0 min-w-[78px]">
+                <div class="text-[11px] font-bold text-wood-600">${dateShort}</div>
+                <div class="text-xs font-bold text-wood-900 mt-0.5">${a.startTime}</div>
+              </div>
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${diffDays === 1 ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'}">${dDayLabel}</span>
+                  <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
+                </div>
+                <p class="text-xs font-medium text-wood-700 truncate">${a.programName} (${a.duration}분)${a.requestNote ? ` · <span class="text-wood-500 font-normal">${a.requestNote}</span>` : ''}</p>
+                ${hasAllergy ? `<p class="text-[11px] text-rose-700 truncate">⚠ ${cust.allergies}</p>` : ''}
+              </div>
             </div>
-            <div class="grid grid-cols-4 gap-1.5 pl-6">
-              <div class="col-span-2">
-                <label class="block text-[10px] text-wood-500">${item.category === '판매용' ? '판매가(원)' : '사업자단가(원)'}</label>
-                <input type="number" min="0" value="${item.unitPrice}" oninput="updatePhotoImportField(${idx}, 'unitPrice', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs font-semibold text-wood-900 outline-none" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-wood-500">초기수량</label>
-                <input type="number" min="0" value="${item.currentStock}" oninput="updatePhotoImportField(${idx}, 'currentStock', Number(this.value) || 0)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-wood-500">단위</label>
-                <input value="${item.unit}" oninput="updatePhotoImportField(${idx}, 'unit', this.value)" class="w-full px-2 py-1 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
-              </div>
+            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <button onclick="openMessageTemplateModal('${a.id}', '${a.customerId}')" class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-medium" title="카카오톡/문자 알림 복사">알림문자</button>
+              <button onclick="openAppointmentModal(null, '${a.id}')" class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-wood-600 hover:bg-cream-100 text-xs font-medium">수정</button>
             </div>
           </div>
         `;
