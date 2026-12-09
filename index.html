@@ -720,8 +720,30 @@ function readSheetAsObjects(sheet, headers) {
     headers.forEach((h, i) => {
       let val = row[i];
       if (val instanceof Date) {
-        val = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+        val = Utilities.formatDate(val, Session.getScriptTimeZone(), h === 'startTime' ? 'HH:mm' : 'yyyy-MM-dd');
       }
+      obj[h] = val;
+    });
+    return obj;
+  });
+}
+
+function writeObjectsToSheet(sheet, headers, items) {
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+  if (!items || items.length === 0) return;
+  const rows = items.map(item => headers.map(h => {
+    const v = item[h];
+    if (v === undefined || v === null) return '';
+    return typeof v === 'object' ? JSON.stringify(v) : v;
+  }));
+  const range = sheet.getRange(2, 1, rows.length, headers.length);
+  const timeColIdx = headers.indexOf('startTime');
+  if (timeColIdx >= 0) {
+    sheet.getRange(2, timeColIdx + 1, rows.length, 1).setNumberFormat('@');
+  }
+  range.setValues(rows);
+}
       obj[h] = val;
     });
     return obj;
@@ -996,6 +1018,36 @@ function jsonResponse(obj) {
       } catch (e) {}
     }
 
+    function normalizeDateStr(val, fallback = '') {
+      if (val === undefined || val === null || val === '') return fallback;
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const slashMatch = s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+      if (slashMatch) {
+        return `${slashMatch[1]}-${slashMatch[2].padStart(2, '0')}-${slashMatch[3].padStart(2, '0')}`;
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return formatDateISO(d);
+      }
+      return fallback;
+    }
+
+    function normalizeTimeStr(val, fallback = '11:00') {
+      if (val === undefined || val === null || val === '') return fallback;
+      const s = String(val).trim();
+      const hmMatch = s.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (hmMatch) {
+        return `${hmMatch[1].padStart(2, '0')}:${hmMatch[2]}`;
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        const rounded = new Date(Math.round(d.getTime() / 60000) * 60000);
+        return `${String(rounded.getHours()).padStart(2, '0')}:${String(rounded.getMinutes()).padStart(2, '0')}`;
+      }
+      return fallback;
+    }
+
     function normalizeState(data) {
       const base = data && typeof data === 'object' ? data : {};
       const arr = key => (Array.isArray(base[key]) ? base[key] : []);
@@ -1021,31 +1073,33 @@ function jsonResponse(obj) {
           ...c,
           name: String(c.name || ''),
           phone: String(c.phone || ''),
+          birthDate: normalizeDateStr(c.birthDate, ''),
           grade: String(c.grade || '일반'),
           skinType: String(c.skinType || '복합성'),
           allergies: String(c.allergies || '특이사항 없음'),
           source: String(c.source || '기타'),
-          createdAt: String(c.createdAt || TODAY)
+          createdAt: normalizeDateStr(c.createdAt, TODAY)
         })),
         tickets: arr('tickets').map(t => ({
           ...t,
           name: String(t.name || ''),
-          purchaseDate: String(t.purchaseDate || TODAY),
+          purchaseDate: normalizeDateStr(t.purchaseDate, TODAY),
           status: String(t.status || 'active')
         })),
         appointments: arr('appointments').map(a => ({
           ...a,
           customerName: String(a.customerName || ''),
           customerPhone: String(a.customerPhone || ''),
-          date: String(a.date || TODAY),
-          startTime: String(a.startTime || '11:00'),
+          date: normalizeDateStr(a.date, TODAY),
+          startTime: normalizeTimeStr(a.startTime, '11:00'),
           duration: Number(a.duration) || 60,
           programName: String(a.programName || '맞춤 관리'),
           status: String(a.status || '예약확정')
         })),
         charts: arr('charts').map(ch => ({
           ...ch,
-          date: String(ch.date || TODAY),
+          date: normalizeDateStr(ch.date, TODAY),
+          nextVisitDate: normalizeDateStr(ch.nextVisitDate, ''),
           programName: String(ch.programName || ''),
           paymentMethod: String(ch.paymentMethod || '카드'),
           skinCondition: String(ch.skinCondition || '')
@@ -1058,23 +1112,24 @@ function jsonResponse(obj) {
           unit: String(i.unit || '개'),
           currentStock: Number(i.currentStock) || 0,
           safetyStock: Number(i.safetyStock) || 0,
-          unitPrice: Number(i.unitPrice) || 0
+          unitPrice: Number(i.unitPrice) || 0,
+          lastUpdated: normalizeDateStr(i.lastUpdated, TODAY)
         })),
         inventoryLogs: arr('inventoryLogs').map(l => ({
           ...l,
-          date: String(l.date || TODAY),
+          date: normalizeDateStr(l.date, TODAY),
           itemName: String(l.itemName || ''),
           type: String(l.type || '출고')
         })),
         productSales: arr('productSales').map(p => ({
           ...p,
-          date: String(p.date || TODAY),
+          date: normalizeDateStr(p.date, TODAY),
           productName: String(p.productName || ''),
           paymentMethod: String(p.paymentMethod || '카드')
         })),
         expenses: arr('expenses').map(e => ({
           ...e,
-          date: String(e.date || TODAY),
+          date: normalizeDateStr(e.date, TODAY),
           category: String(e.category || '기타지출'),
           name: String(e.name || '')
         }))
@@ -1507,10 +1562,13 @@ function jsonResponse(obj) {
       const todayMs = new Date(`${TODAY}T00:00:00`).getTime();
 
       container.innerHTML = upcoming.map(a => {
-        const dt = new Date(`${a.date}T00:00:00`);
-        const diffDays = Math.round((dt.getTime() - todayMs) / (1000 * 60 * 60 * 24));
-        const dDayLabel = diffDays === 1 ? '내일' : `D-${diffDays}`;
-        const dateShort = `${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})`;
+        const cleanDate = normalizeDateStr(a.date, TODAY);
+        const cleanTime = normalizeTimeStr(a.startTime, '11:00');
+        const dt = new Date(`${cleanDate}T00:00:00`);
+        const isValidDt = !isNaN(dt.getTime());
+        const diffDays = isValidDt ? Math.round((dt.getTime() - todayMs) / (1000 * 60 * 60 * 24)) : 0;
+        const dDayLabel = diffDays === 1 ? '내일' : (diffDays > 1 ? `D-${diffDays}` : '예정');
+        const dateShort = isValidDt ? `${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})` : cleanDate;
         const cust = state.customers.find(c => c.id === a.customerId);
         const hasAllergy = cust && cust.allergies && cust.allergies !== '특이사항 없음';
 
@@ -1519,7 +1577,7 @@ function jsonResponse(obj) {
             <div class="flex items-start gap-3 min-w-0">
               <div class="px-2.5 py-1.5 rounded-xl bg-white border border-cream-300 text-center shrink-0 min-w-[78px]">
                 <div class="text-[11px] font-bold text-wood-600">${dateShort}</div>
-                <div class="text-xs font-bold text-wood-900 mt-0.5">${a.startTime}</div>
+                <div class="text-xs font-bold text-wood-900 mt-0.5">${cleanTime}</div>
               </div>
               <div class="min-w-0 space-y-1">
                 <div class="flex flex-wrap items-center gap-1.5">
