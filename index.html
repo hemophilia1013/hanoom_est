@@ -505,12 +505,24 @@
         </div>
       </div>
 
-      <!-- Filter Tabs -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="setInventoryFilter('all')" data-inv="all" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-wood-500 text-white transition">전체 품목</button>
-        <button onclick="setInventoryFilter('시술용')" data-inv="시술용" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-cream-300 text-wood-700 hover:bg-cream-100 transition">시술용 소모품/원료</button>
-        <button onclick="setInventoryFilter('판매용')" data-inv="판매용" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-cream-300 text-wood-700 hover:bg-cream-100 transition">고객 판매용 홈케어</button>
-        <button onclick="setInventoryFilter('low')" data-inv="low" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition">안전재고 부족 알림</button>
+      <!-- Quick Search Bar & Filter Tabs -->
+      <div class="space-y-3">
+        <div class="relative searchable-combobox">
+          <div class="relative">
+            <svg class="w-4 h-4 text-wood-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+            <input id="inventorySearchInput" type="text" autocomplete="off" oninput="onInventoryMainSearch(this.value)" onfocus="renderInventoryQuickDropdown(this.value)" placeholder="품목명 또는 브랜드 일부를 입력하세요 (아래 목록에서 바로 입고·출고·수정 가능)" class="w-full pl-10 pr-20 py-2.5 rounded-xl bg-white border border-cream-300 focus:border-wood-500 text-sm outline-none shadow-xs" />
+            <span id="inventorySearchCountBadge" class="hidden absolute right-9 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-wood-500"></span>
+            <button type="button" id="btnClearInventorySearch" onclick="clearInventoryMainSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-lg px-1" title="검색어 지우기">&times;</button>
+          </div>
+          <div id="inventoryQuickSearchDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1.5 bg-white border border-cream-300 rounded-2xl shadow-xl max-h-72 overflow-y-auto divide-y divide-cream-100"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="setInventoryFilter('all')" data-inv="all" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-wood-500 text-white transition">전체 품목</button>
+          <button onclick="setInventoryFilter('시술용')" data-inv="시술용" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-cream-300 text-wood-700 hover:bg-cream-100 transition">시술용 소모품/원료</button>
+          <button onclick="setInventoryFilter('판매용')" data-inv="판매용" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-cream-300 text-wood-700 hover:bg-cream-100 transition">고객 판매용 홈케어</button>
+          <button onclick="setInventoryFilter('low')" data-inv="low" class="inv-filter-btn px-4 py-2 rounded-xl text-xs font-medium bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 transition">안전재고 부족 알림</button>
+        </div>
       </div>
 
       <!-- Inventory Grid / Table -->
@@ -995,6 +1007,7 @@ function jsonResponse(obj) {
     let selectedCustomerId = state.customers[0]?.id || null;
     let customerGradeFilter = '전체';
     let inventoryFilter = 'all';
+    let inventorySearchQuery = '';
 
     let salesTrendChartInstance = null;
     let programPieChartInstance = null;
@@ -4387,6 +4400,100 @@ function jsonResponse(obj) {
     /*************************************************************************
      * 8. INVENTORY MANAGEMENT VIEW
      *************************************************************************/
+    function findMatchingInventoryItems(query, excludeId = '') {
+      const raw = String(query || '').trim();
+      if (!raw) return [];
+      const lower = raw.toLowerCase();
+      const compact = normalizeInventoryName(raw);
+      const tokens = lower.split(/\s+/).filter(Boolean);
+
+      return state.inventory.filter(item => {
+        if (excludeId && item.id === excludeId) return false;
+        const nameLow = String(item.name || '').toLowerCase();
+        const brandLow = String(item.brand || '').toLowerCase();
+        const combined = `${nameLow} ${brandLow}`;
+        const nameCompact = normalizeInventoryName(item.name);
+        const brandCompact = normalizeInventoryName(item.brand);
+
+        if (nameLow.includes(lower) || brandLow.includes(lower)) return true;
+        if (compact && (nameCompact.includes(compact) || brandCompact.includes(compact))) return true;
+        if (tokens.length > 1 && tokens.every(t => combined.includes(t))) return true;
+        return false;
+      });
+    }
+
+    function onInventoryMainSearch(val) {
+      inventorySearchQuery = val || '';
+      const clearBtn = document.getElementById('btnClearInventorySearch');
+      if (clearBtn) clearBtn.classList.toggle('hidden', !inventorySearchQuery.trim());
+      renderInventoryQuickDropdown(inventorySearchQuery);
+      renderInventoryView();
+    }
+
+    function clearInventoryMainSearch() {
+      inventorySearchQuery = '';
+      const input = document.getElementById('inventorySearchInput');
+      if (input) input.value = '';
+      const clearBtn = document.getElementById('btnClearInventorySearch');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      const dd = document.getElementById('inventoryQuickSearchDropdown');
+      if (dd) dd.classList.add('hidden');
+      renderInventoryView();
+    }
+
+    function closeInventoryQuickDropdown() {
+      const dd = document.getElementById('inventoryQuickSearchDropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function renderInventoryQuickDropdown(query) {
+      const dd = document.getElementById('inventoryQuickSearchDropdown');
+      if (!dd) return;
+      const q = String(query || '').trim();
+      if (!q) {
+        dd.classList.add('hidden');
+        dd.innerHTML = '';
+        return;
+      }
+
+      const matches = findMatchingInventoryItems(q);
+      if (matches.length === 0) {
+        const safeQ = q.replace(/"/g, '&quot;').replace(/</g, '&lt;');
+        dd.innerHTML = `
+          <div class="px-4 py-3 flex items-center justify-between gap-2 text-xs text-wood-500">
+            <span>'<strong>${safeQ}</strong>'와 일치하는 기존 품목이 없습니다.</span>
+            <button type="button" onclick="closeInventoryQuickDropdown(); openInventoryModal(null, document.getElementById('inventorySearchInput')?.value || '')" class="px-2.5 py-1 rounded-lg bg-wood-500 hover:bg-wood-600 text-white font-semibold shrink-0">+ 신규 등록</button>
+          </div>`;
+        dd.classList.remove('hidden');
+        return;
+      }
+
+      dd.innerHTML = `
+        <div class="px-3.5 py-2 bg-cream-50 text-[11px] font-semibold text-wood-500 flex items-center justify-between">
+          <span>일치하는 품목 ${matches.length}건 · 눌러서 바로 입출고 또는 수정</span>
+        </div>
+        ${matches.slice(0, 12).map(item => {
+          const isLow = Number(item.currentStock) <= Number(item.safetyStock);
+          return `
+            <div class="px-3.5 py-2.5 hover:bg-cream-50 flex flex-wrap items-center justify-between gap-2 text-xs transition">
+              <div onclick="closeInventoryQuickDropdown(); openStockAdjustModal('${item.id}', '입고')" class="min-w-0 flex-1 cursor-pointer">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-1.5 py-0.5 rounded bg-cream-200 text-wood-700 text-[10px] font-bold shrink-0">${item.category}</span>
+                  <span class="font-bold text-wood-900 truncate">${item.name}</span>
+                </div>
+                <p class="text-[11px] text-wood-500 mt-0.5">${item.brand || '브랜드 미지정'} · 현재 <strong class="${isLow ? 'text-rose-600' : 'text-wood-800'}">${item.currentStock}${item.unit}</strong></p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="closeInventoryQuickDropdown(); openStockAdjustModal('${item.id}', '입고')" class="px-2.5 py-1.5 rounded-lg bg-sage-50 hover:bg-sage-100 border border-sage-100 text-sage-700 font-bold text-[11px]">+ 입고</button>
+                <button type="button" onclick="closeInventoryQuickDropdown(); openStockAdjustModal('${item.id}', '출고')" class="px-2.5 py-1.5 rounded-lg bg-cream-100 hover:bg-cream-200 text-wood-700 font-bold text-[11px]">- 출고</button>
+                <button type="button" onclick="closeInventoryQuickDropdown(); openInventoryModal('${item.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-wood-700 font-semibold text-[11px]">수정</button>
+              </div>
+            </div>`;
+        }).join('')}
+      `;
+      dd.classList.remove('hidden');
+    }
+
     function setInventoryFilter(filter) {
       inventoryFilter = filter;
       document.querySelectorAll('.inv-filter-btn').forEach(btn => {
@@ -4405,11 +4512,25 @@ function jsonResponse(obj) {
     }
 
     function renderInventoryView() {
+      const q = String(inventorySearchQuery || '').trim();
+      const matchedSet = q ? new Set(findMatchingInventoryItems(q).map(i => i.id)) : null;
+
       const list = state.inventory.filter(item => {
+        if (matchedSet && !matchedSet.has(item.id)) return false;
         if (inventoryFilter === 'all') return true;
         if (inventoryFilter === 'low') return Number(item.currentStock) <= Number(item.safetyStock);
         return item.category === inventoryFilter;
       });
+
+      const countBadge = document.getElementById('inventorySearchCountBadge');
+      if (countBadge) {
+        if (q) {
+          countBadge.textContent = `${list.length}건`;
+          countBadge.classList.remove('hidden');
+        } else {
+          countBadge.classList.add('hidden');
+        }
+      }
 
       const container = document.getElementById('inventoryListContainer');
       if (list.length === 0) {
@@ -4474,8 +4595,55 @@ function jsonResponse(obj) {
       }
     }
 
-    function openInventoryModal(editId = null) {
+    function renderInvModalSuggestions(query, editId = '') {
+      const box = document.getElementById('invNameSuggestions');
+      if (!box) return;
+      const q = String(query || '').trim();
+      if (!q) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const matches = findMatchingInventoryItems(q, editId || '');
+      if (matches.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[11px] font-semibold text-amber-800">
+          비슷한 기존 품목 ${matches.length}건 · 눌러서 바로 입출고 또는 수정할 수 있습니다
+        </div>
+        <div class="divide-y divide-cream-200 max-h-44 overflow-y-auto bg-white">
+          ${matches.slice(0, 8).map(item => {
+            const isLow = Number(item.currentStock) <= Number(item.safetyStock);
+            return `
+              <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs hover:bg-cream-50 transition">
+                <div onclick="openStockAdjustModal('${item.id}', '입고')" class="min-w-0 flex-1 cursor-pointer">
+                  <div class="flex items-center gap-1.5">
+                    <span class="px-1.5 py-0.5 rounded bg-cream-200 text-wood-700 text-[10px] font-bold shrink-0">${item.category}</span>
+                    <span class="font-bold text-wood-900 truncate">${item.name}</span>
+                  </div>
+                  <span class="text-[11px] text-wood-500">${item.brand || '브랜드 미지정'} · 현재 <strong class="${isLow ? 'text-rose-600' : 'text-wood-800'}">${item.currentStock}${item.unit}</strong></span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="openStockAdjustModal('${item.id}', '입고')" class="px-2 py-1 rounded-lg bg-sage-50 hover:bg-sage-100 border border-sage-100 text-sage-700 font-bold text-[11px]">+ 입고</button>
+                  <button type="button" onclick="openStockAdjustModal('${item.id}', '출고')" class="px-2 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-wood-700 font-bold text-[11px]">- 출고</button>
+                  <button type="button" onclick="openInventoryModal('${item.id}')" class="px-2 py-1 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-wood-700 font-semibold text-[11px]">수정</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+      box.classList.remove('hidden');
+    }
+
+    function openInventoryModal(editId = null, prefillName = '') {
       const item = editId ? state.inventory.find(i => i.id === editId) : null;
+      const initialName = item ? (item.name || '') : (prefillName || '');
+      const escAttr = v => String(v ?? '').replace(/"/g, '&quot;');
       openModal(`
         <form onsubmit="saveInventoryItem(event, '${editId || ''}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
@@ -4492,12 +4660,13 @@ function jsonResponse(obj) {
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">브랜드</label>
-              <input id="invBrand" value="${item ? (item.brand || '') : ''}" placeholder="예: 한움 홈케어" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invBrand" value="${escAttr(item ? (item.brand || '') : '')}" placeholder="예: 한움 홈케어" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-wood-700 mb-1">품목명 *</label>
-            <input id="invName" value="${item ? item.name : ''}" required placeholder="예: 쿨링 모델링팩, 세라마이드 크림" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <label class="block text-xs font-semibold text-wood-700 mb-1">품목명 * <span class="text-[10px] font-normal text-wood-400">(이름 일부 일치 시 기존 품목 자동 표시)</span></label>
+            <input id="invName" value="${escAttr(initialName)}" oninput="renderInvModalSuggestions(this.value, '${editId || ''}')" autocomplete="off" required placeholder="예: 쿨링 모델링팩, 세라마이드 크림" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+            <div id="invNameSuggestions" class="hidden mt-2 rounded-xl border border-amber-200 overflow-hidden shadow-xs"></div>
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div>
@@ -4510,19 +4679,30 @@ function jsonResponse(obj) {
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">단위</label>
-              <input id="invUnit" value="${item ? item.unit : '개'}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="invUnit" value="${escAttr(item ? item.unit : '개')}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">단가 / 판매가 (원)</label>
             <input id="invPrice" type="number" value="${item ? item.unitPrice : 0}" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+            ${item ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="openStockAdjustModal('${item.id}', '입고')" class="px-3 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-bold">+ 입고</button>
+                <button type="button" onclick="openStockAdjustModal('${item.id}', '출고')" class="px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-xs font-bold">- 출고</button>
+              </div>
+            ` : `<span></span>`}
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
+            </div>
           </div>
         </form>
       `);
+      if (initialName && !editId) {
+        renderInvModalSuggestions(initialName, '');
+      }
     }
 
     function normalizeInventoryName(name) {
@@ -4577,8 +4757,17 @@ function jsonResponse(obj) {
       if (!item) return;
       openModal(`
         <form onsubmit="submitStockAdjust(event, '${invId}', '${type}')" class="p-6 space-y-4">
-          <h3 class="text-base font-bold text-wood-900">재고 ${type} 처리 — ${item.name}</h3>
-          <p class="text-xs text-wood-500">현재 재고: ${item.currentStock}${item.unit}</p>
+          <div class="flex items-start justify-between gap-2 border-b border-cream-200 pb-3">
+            <div class="min-w-0">
+              <h3 class="text-base font-bold text-wood-900">재고 ${type} 처리 — ${item.name}</h3>
+              <p class="text-xs text-wood-500 mt-0.5">${item.brand || '브랜드 미지정'} · 현재 재고: <strong class="text-wood-900">${item.currentStock}${item.unit}</strong></p>
+            </div>
+            <button type="button" onclick="openInventoryModal('${item.id}')" class="px-2.5 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-wood-700 text-xs font-semibold shrink-0">품목 수정</button>
+          </div>
+          <div class="inline-flex rounded-xl bg-cream-100 p-1 w-full">
+            <button type="button" onclick="openStockAdjustModal('${invId}', '입고')" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition ${type === '입고' ? 'bg-sage-600 text-white shadow-xs' : 'text-wood-600 hover:text-wood-900'}">+ 입고</button>
+            <button type="button" onclick="openStockAdjustModal('${invId}', '출고')" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition ${type === '출고' ? 'bg-wood-600 text-white shadow-xs' : 'text-wood-600 hover:text-wood-900'}">- 출고</button>
+          </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">${type} 수량 (${item.unit})</label>
             <input id="adjQty" type="number" min="1" value="1" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm font-bold outline-none" />
