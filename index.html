@@ -339,7 +339,7 @@
         <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
           <div class="mb-4">
             <h3 class="text-base font-bold text-wood-900">유입경로별 고객 통계</h3>
-            <p class="text-xs text-wood-500 mt-0.5">전체 등록 회원의 유입 채널 비중 및 인원수</p>
+            <p class="text-xs text-wood-500 mt-0.5">전체 등록 회원의 유입 채널 비중 및 인원수 (그래프나 항목 클릭 시 고객 리스트 확인)</p>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div class="relative h-48">
@@ -1952,6 +1952,61 @@ function jsonResponse(obj) {
       return newProg;
     }
 
+    /** 유입경로별 고객 통계 그래프/항목 클릭 시: 해당 유입경로 고객 리스트 모달 */
+    function openSourceCustomersModal(sourceName) {
+      const targetSource = sourceName || '기타';
+      const totalCust = state.customers.length || 1;
+      const matched = state.customers
+        .filter(c => (c.source || '기타') === targetSource)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      const pct = Math.round((matched.length / totalCust) * 100);
+
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">'${targetSource}' 유입 고객 리스트</h3>
+              <p class="text-xs text-wood-500 mt-0.5">총 <strong class="text-wood-900">${matched.length}명</strong> · 전체 회원 대비 <strong class="text-sage-700">${pct}%</strong> (클릭 시 고객 상세로 이동)</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          ${matched.length === 0 ? `
+            <p class="py-10 text-center text-sm text-wood-400 bg-cream-50 rounded-xl">해당 유입경로로 등록된 회원이 없습니다.</p>
+          ` : `
+            <div class="divide-y divide-cream-200 max-h-[60vh] overflow-y-auto border border-cream-200 rounded-xl px-3.5 bg-white">
+              ${matched.map(c => {
+                const custCharts = state.charts
+                  .filter(ch => ch.customerId === c.id)
+                  .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+                const lastVisit = custCharts[0]?.date || '방문 기록 없음';
+                return `
+                  <div onclick="closeModal(); navigate('customers', '${c.id}')" class="py-3 flex items-center justify-between gap-3 hover:bg-cream-50 -mx-3.5 px-3.5 cursor-pointer transition text-xs">
+                    <div class="min-w-0 space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="font-bold text-wood-900 text-sm">${c.name}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-cream-200 text-wood-800 text-[10px] font-semibold">${c.grade || '일반'}</span>
+                        <span class="px-2 py-0.5 rounded-full bg-sage-50 text-sage-700 text-[10px] font-medium">${c.skinType || '-'}</span>
+                      </div>
+                      <p class="text-wood-500">${c.phone || '-'} · 등록일 ${c.createdAt || '-'}${c.referrerName ? ` · 추천인 ${c.referrerName}` : ''}</p>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <span class="font-bold text-wood-800 block">방문 ${custCharts.length}회</span>
+                      <span class="text-[11px] text-wood-400">${lastVisit}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <div class="pt-2 flex justify-end">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">닫기</button>
+          </div>
+        </div>
+      `);
+    }
+
     function renderSourceAndReferralStats() {
       // 1. 유입경로별 고객 통계
       const sourceCounts = {};
@@ -1982,6 +2037,16 @@ function jsonResponse(obj) {
               responsive: true,
               maintainAspectRatio: false,
               cutout: '58%',
+              onHover: (event, elements) => {
+                if (event?.native?.target) {
+                  event.native.target.style.cursor = (elements.length && sortedSources.length) ? 'pointer' : 'default';
+                }
+              },
+              onClick: (event, elements) => {
+                if (!elements || elements.length === 0 || sortedSources.length === 0) return;
+                const entry = sortedSources[elements[0].index];
+                if (entry && entry[0]) openSourceCustomersModal(entry[0]);
+              },
               plugins: { legend: { display: false } }
             }
           });
@@ -1997,13 +2062,14 @@ function jsonResponse(obj) {
           : sortedSources.map(([src, cnt], idx) => {
               const pct = Math.round((cnt / totalCust) * 100);
               const color = palette[idx % palette.length];
+              const safeSrc = String(src).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
               return `
-                <div class="flex items-center justify-between gap-2 py-1">
+                <div onclick="openSourceCustomersModal('${safeSrc}')" class="flex items-center justify-between gap-2 py-1.5 px-2 -mx-2 rounded-lg hover:bg-cream-100 cursor-pointer transition" title="${src} 유입 고객 리스트 보기">
                   <div class="flex items-center gap-2 min-w-0">
                     <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
                     <span class="font-medium text-wood-800 truncate">${src}</span>
                   </div>
-                  <span class="font-bold text-wood-900 shrink-0">${cnt}명 (${pct}%)</span>
+                  <span class="font-bold text-wood-900 shrink-0">${cnt}명 (${pct}%) <span class="text-wood-400 font-normal">&rsaquo;</span></span>
                 </div>`;
             }).join('');
       }
@@ -2969,10 +3035,13 @@ function jsonResponse(obj) {
     }
 
     function createPendingAppointmentFromNextVisit({ customerId, customerName, customerPhone, date, startTime, duration, programId, programName }) {
-      if (!date) return false;
+      const cleanDate = normalizeDateStr(date, '');
+      if (!cleanDate) return false;
       const alreadyExists = state.appointments.some(apt =>
-        apt.date === date &&
+        apt.date === cleanDate &&
         apt.status !== '취소' &&
+        apt.status !== '노쇼' &&
+        apt.status !== '관리완료' &&
         ((customerId && apt.customerId === customerId) || (!customerId && apt.customerName === customerName))
       );
       if (alreadyExists) return false;
@@ -2982,7 +3051,7 @@ function jsonResponse(obj) {
         customerId: customerId || '',
         customerName: customerName || '고객',
         customerPhone: customerPhone || '',
-        date,
+        date: cleanDate,
         startTime: startTime || '11:00',
         duration: Number(duration) || 60,
         programId: programId || '',
@@ -2991,6 +3060,83 @@ function jsonResponse(obj) {
         requestNote: '다음 권장 방문일 자동 등록'
       });
       return true;
+    }
+
+    /** 관리 차트 수정 시 다음 권장 방문일 변경에 맞춰 [예약대기] 일정을 동기화 */
+    function syncPendingAppointmentFromNextVisit({ customerId, customerName, customerPhone, prevDate, nextDate, startTime, duration, programId, programName }) {
+      const cleanPrev = normalizeDateStr(prevDate, '');
+      const cleanNext = normalizeDateStr(nextDate, '');
+
+      if (cleanPrev && cleanPrev !== cleanNext) {
+        const prevAutoIdx = state.appointments.findIndex(apt =>
+          apt.date === cleanPrev &&
+          apt.status === '예약대기' &&
+          apt.requestNote === '다음 권장 방문일 자동 등록' &&
+          ((customerId && apt.customerId === customerId) || (!customerId && apt.customerName === customerName))
+        );
+        if (prevAutoIdx >= 0) {
+          if (!cleanNext) {
+            state.appointments.splice(prevAutoIdx, 1);
+            return 'removed';
+          }
+          const dupOnNext = state.appointments.some((apt, idx) =>
+            idx !== prevAutoIdx &&
+            apt.date === cleanNext &&
+            apt.status !== '취소' &&
+            apt.status !== '노쇼' &&
+            apt.status !== '관리완료' &&
+            ((customerId && apt.customerId === customerId) || (!customerId && apt.customerName === customerName))
+          );
+          if (!dupOnNext) {
+            state.appointments[prevAutoIdx].date = cleanNext;
+            state.appointments[prevAutoIdx].programId = programId || state.appointments[prevAutoIdx].programId;
+            state.appointments[prevAutoIdx].programName = programName || state.appointments[prevAutoIdx].programName;
+            state.appointments[prevAutoIdx].duration = Number(duration) || state.appointments[prevAutoIdx].duration || 60;
+            return 'updated';
+          }
+        }
+      }
+
+      if (!cleanNext) return 'none';
+      const created = createPendingAppointmentFromNextVisit({
+        customerId,
+        customerName,
+        customerPhone,
+        date: cleanNext,
+        startTime,
+        duration,
+        programId,
+        programName
+      });
+      return created ? 'created' : 'none';
+    }
+
+    /** 기존 관리 히스토리의 다음 권장 방문일을 원클릭으로 [예약대기] 등록 */
+    function registerPendingFromChart(chartId) {
+      const ch = state.charts.find(x => x.id === chartId);
+      if (!ch || !ch.nextVisitDate) {
+        showToast('다음 권장 방문일이 입력되어 있지 않습니다.', 'info');
+        return;
+      }
+      const cust = state.customers.find(c => c.id === ch.customerId);
+      const prog = state.programs.find(p => p.id === ch.programId);
+      const created = createPendingAppointmentFromNextVisit({
+        customerId: ch.customerId,
+        customerName: cust ? cust.name : '고객',
+        customerPhone: cust ? (cust.phone || '') : '',
+        date: ch.nextVisitDate,
+        startTime: '11:00',
+        duration: prog ? (prog.duration || 60) : 60,
+        programId: ch.programId || '',
+        programName: ch.programName || '맞춤 관리'
+      });
+      if (created) {
+        saveState();
+        renderAllCurrent();
+        showToast(`${ch.nextVisitDate} 날짜로 [예약대기]가 등록되었습니다.`, 'success');
+      } else {
+        showToast('해당 날짜에 이미 등록된 예약이 있습니다.', 'info');
+      }
     }
 
     /*************************************************************************
@@ -3107,7 +3253,7 @@ function jsonResponse(obj) {
                 <span class="text-xs px-2.5 py-1 rounded-full bg-sage-100 text-sage-700 font-medium">${c.skinType}</span>
                 ${referredList.length > 0 ? `<span class="text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">지인 추천 ${referredList.length}명</span>` : ''}
               </div>
-              <p class="text-sm text-wood-500 mt-1">${c.phone} · 생년월일 ${c.birthDate || '미등록'} · 유입: ${c.source || '-'}${c.referrerName ? ` (추천인: ${c.referrerName})` : ''}</p>
+              <p class="text-sm text-wood-500 mt-1">${c.phone} · 생년월일 ${c.birthDate || '미등록'} · 등록일 ${c.createdAt || '미등록'} · 유입: ${c.source || '-'}${c.referrerName ? ` (추천인: ${c.referrerName})` : ''}</p>
             </div>
             <div class="flex flex-wrap gap-2">
               <button onclick="openMessageTemplateModal(null, '${c.id}')" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-semibold">알림 문자 복사</button>
@@ -3279,7 +3425,16 @@ function jsonResponse(obj) {
           </div>
           ${custCharts.length === 0 ? `<p class="text-xs text-wood-400 py-8 text-center bg-cream-50 rounded-xl">아직 기록된 관리 차트가 없습니다.</p>` : `
             <div class="space-y-3">
-              ${custCharts.map(ch => `
+              ${custCharts.map(ch => {
+                const matchedNextApt = ch.nextVisitDate
+                  ? state.appointments.find(apt =>
+                      apt.date === ch.nextVisitDate &&
+                      apt.status !== '취소' &&
+                      apt.status !== '노쇼' &&
+                      ((c.id && apt.customerId === c.id) || apt.customerName === c.name)
+                    )
+                  : null;
+                return `
                 <div class="p-4 rounded-xl bg-cream-50 border border-cream-200 space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-2">
                     <div class="flex items-center gap-2">
@@ -3290,14 +3445,22 @@ function jsonResponse(obj) {
                     <div class="flex items-center gap-2 text-xs">
                       <span class="px-2 py-0.5 rounded-full bg-cream-200 text-wood-700 font-medium">${ch.paymentMethod}</span>
                       ${Number(ch.amount) > 0 ? `<span class="font-bold text-wood-900">${formatCurrency(ch.amount)}</span>` : ''}
-                      <button onclick="deleteChart('${ch.id}')" class="text-wood-400 hover:text-rose-600 ml-1" title="삭제">&times;</button>
+                      <button onclick="openChartModal('${c.id}', '${ch.id}')" class="px-2 py-0.5 rounded-md bg-white hover:bg-cream-200 border border-cream-300 text-wood-700 font-semibold transition" title="관리 히스토리 수정">수정</button>
+                      <button onclick="deleteChart('${ch.id}')" class="text-wood-400 hover:text-rose-600 ml-0.5" title="삭제">&times;</button>
                     </div>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div><span class="font-semibold text-wood-500">피부 컨디션:</span> <span class="text-wood-800">${ch.skinCondition}</span></div>
                     <div><span class="font-semibold text-wood-500">사용 제품/아로마:</span> <span class="text-wood-800">${ch.productsUsed}</span></div>
                     <div><span class="font-semibold text-wood-500">홈케어 안내:</span> <span class="text-wood-800">${ch.homecareGuide}</span></div>
-                    <div><span class="font-semibold text-wood-500">다음 권장 방문일:</span> <span class="text-sage-700 font-semibold">${ch.nextVisitDate || '-'}</span></div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <span class="font-semibold text-wood-500">다음 권장 방문일:</span>
+                      <span class="text-sage-700 font-semibold">${ch.nextVisitDate || '-'}</span>
+                      ${ch.nextVisitDate ? (matchedNextApt
+                        ? `<span class="px-1.5 py-0.5 rounded-full border text-[10px] font-semibold ${getStatusBadgeClass(matchedNextApt.status)}">${matchedNextApt.status}</span>`
+                        : `<button type="button" onclick="registerPendingFromChart('${ch.id}')" class="px-1.5 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-semibold transition">+ 예약대기 등록</button>`
+                      ) : ''}
+                    </div>
                   </div>
                   ${(ch.scoreMoisture || ch.beforeAfterMemo) ? `
                     <div class="pt-1.5 border-t border-cream-200/70 flex flex-wrap items-center gap-2 text-[11px]">
@@ -3305,8 +3468,8 @@ function jsonResponse(obj) {
                       ${ch.beforeAfterMemo ? `<span class="text-sage-700 font-medium">✨ ${ch.beforeAfterMemo}</span>` : ''}
                     </div>
                   ` : ''}
-                </div>
-              `).join('')}
+                </div>`;
+              }).join('')}
             </div>
           `}
         </div>
@@ -3361,6 +3524,12 @@ function jsonResponse(obj) {
         .filter(x => x.id !== editId)
         .map(x => `<option value="${x.id}" ${c && c.referrerId === x.id ? 'selected' : ''}>${x.name} (${x.phone})</option>`)
         .join('');
+      const gradeChoices = ['신규', '일반', '관리권보유', 'VIP', '휴면'];
+      if (c && c.grade && !gradeChoices.includes(c.grade)) gradeChoices.push(c.grade);
+      const skinChoices = ['건성', '건성/민감성', '복합성', '지성', '트러블/지성', '민감성'];
+      if (c && c.skinType && !skinChoices.includes(c.skinType)) skinChoices.push(c.skinType);
+      const sourceChoices = ['네이버 예약', '인스타그램', '지인 소개', '워크인', '당근마켓', '예약등록', '기타'];
+      if (c && c.source && !sourceChoices.includes(c.source)) sourceChoices.push(c.source);
 
       openModal(`
         <form onsubmit="saveCustomer(event, '${editId || ''}')" class="p-6 space-y-4">
@@ -3371,28 +3540,34 @@ function jsonResponse(obj) {
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">이름 *</label>
-              <input id="custName" value="${c ? c.name : ''}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="custName" value="${c ? String(c.name || '').replace(/"/g, '&quot;') : ''}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">연락처 *</label>
-              <input id="custPhone" value="${c ? c.phone : ''}" required placeholder="010-0000-0000" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="custPhone" value="${c ? String(c.phone || '').replace(/"/g, '&quot;') : ''}" required placeholder="010-0000-0000" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">생년월일</label>
               <input id="custBirth" type="date" value="${c ? (c.birthDate || '') : ''}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">고객 등록일</label>
+              <input id="custCreatedAt" type="date" value="${c ? (c.createdAt || TODAY) : TODAY}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">등급</label>
               <select id="custGrade" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['신규', '일반', '관리권보유', 'VIP', '휴면'].map(g => `<option value="${g}" ${(c ? c.grade : '신규') === g ? 'selected' : ''}>${g}</option>`).join('')}
+                ${gradeChoices.map(g => `<option value="${g}" ${(c ? c.grade : '신규') === g ? 'selected' : ''}>${g}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">피부 타입</label>
               <select id="custSkinType" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['건성', '건성/민감성', '복합성', '지성', '트러블/지성', '민감성'].map(s => `<option value="${s}" ${(c ? c.skinType : '복합성') === s ? 'selected' : ''}>${s}</option>`).join('')}
+                ${skinChoices.map(s => `<option value="${s}" ${(c ? c.skinType : '복합성') === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -3400,21 +3575,21 @@ function jsonResponse(obj) {
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">유입 경로</label>
               <select id="custSource" onchange="document.getElementById('custReferrerWrap').classList.toggle('hidden', this.value !== '지인 소개')" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                ${['네이버 예약', '인스타그램', '지인 소개', '워크인', '당근마켓', '기타'].map(src => `<option value="${src}" ${(c ? c.source : '네이버 예약') === src ? 'selected' : ''}>${src}</option>`).join('')}
+                ${sourceChoices.map(src => `<option value="${src}" ${(c ? c.source : '네이버 예약') === src ? 'selected' : ''}>${src}</option>`).join('')}
               </select>
             </div>
             <div id="custReferrerWrap" class="${c && c.source === '지인 소개' ? '' : 'hidden'}">
               <label class="block text-xs font-semibold text-wood-700 mb-1">추천인 선택</label>
-              <select id="custReferrerSelect" onchange="document.getElementById('custReferrerName').value = this.options[this.selectedIndex]?.text.split(' (')[0] || ''" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
+              <select id="custReferrerSelect" onchange="document.getElementById('custReferrerName').value = this.value ? (this.options[this.selectedIndex]?.text.split(' (')[0] || '') : ''" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
                 <option value="">추천인 선택</option>
                 ${referrerOptions}
               </select>
-              <input id="custReferrerName" type="hidden" value="${c ? (c.referrerName || '') : ''}" />
+              <input id="custReferrerName" type="hidden" value="${c ? String(c.referrerName || '').replace(/"/g, '&quot;') : ''}" />
             </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-rose-700 mb-1">알레르기 / 시술 주의사항</label>
-            <input id="custAllergies" value="${c ? (c.allergies || '') : '특이사항 없음'}" class="w-full px-3.5 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm outline-none" />
+            <input id="custAllergies" value="${c ? String(c.allergies || '').replace(/"/g, '&quot;') : '특이사항 없음'}" class="w-full px-3.5 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm outline-none" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">고객 메모</label>
@@ -3429,11 +3604,11 @@ function jsonResponse(obj) {
     }
 
     function saveCustomer(e, editId) {
-
       e.preventDefault();
       const source = document.getElementById('custSource').value;
       const refSelectVal = document.getElementById('custReferrerSelect')?.value || '';
       const refNameVal = document.getElementById('custReferrerName')?.value.trim() || '';
+      const createdAtVal = document.getElementById('custCreatedAt')?.value || (editId ? (state.customers.find(x => x.id === editId)?.createdAt || TODAY) : TODAY);
       const payload = {
         id: editId || genId('cust'),
         name: document.getElementById('custName').value.trim(),
@@ -3446,11 +3621,15 @@ function jsonResponse(obj) {
         skinType: document.getElementById('custSkinType').value,
         allergies: document.getElementById('custAllergies').value.trim() || '특이사항 없음',
         memo: document.getElementById('custMemo').value.trim(),
-        createdAt: editId ? (state.customers.find(x => x.id === editId)?.createdAt || TODAY) : TODAY
+        createdAt: createdAtVal
       };
       if (editId) {
         const idx = state.customers.findIndex(x => x.id === editId);
         if (idx >= 0) state.customers[idx] = payload;
+        // 추천인으로 지정된 다른 고객의 referrerName 동기화
+        state.customers.forEach(other => {
+          if (other.referrerId === editId) other.referrerName = payload.name;
+        });
       } else {
         state.customers.unshift(payload);
         selectedCustomerId = payload.id;
@@ -3713,27 +3892,46 @@ function jsonResponse(obj) {
       }
     }
 
-    // Manual Chart Modal
-    function openChartModal(customerId) {
-      const activeAmountTickets = state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0);
+    // Manual Chart Modal (작성 및 관리 히스토리 수정 공용)
+    function openChartModal(customerId, editChartId = null) {
+      const ch = editChartId ? state.charts.find(x => x.id === editChartId) : null;
+      const activeAmountTickets = state.tickets.filter(t =>
+        t.customerId === customerId &&
+        t.type === 'amount' &&
+        ((t.status === 'active' && t.remainingAmount > 0) || (ch && ch.ticketIdUsed === t.id))
+      );
       const firstProg = state.programs[0] || null;
       const firstPrice = firstProg ? firstProg.priceSingle : 80000;
+      const initialProgId = ch ? (ch.programId || '') : (firstProg ? firstProg.id : '');
+      const initialProgName = ch ? (ch.programName || '') : (firstProg ? firstProg.name : '');
+      const initialPay = ch ? (ch.paymentMethod || '카드') : '카드';
+      const payChoices = ['카드', '현금', '계좌이체', '티켓차감', '정액권차감', '서비스(무료)'];
+      if (initialPay && !payChoices.includes(initialPay)) payChoices.push(initialPay);
+      const initialOrig = ch ? (ch.originalPrice !== undefined ? ch.originalPrice : (ch.amount || 0)) : firstPrice;
+      const initialDiscount = ch ? (ch.discountRate || 0) : 0;
+      const initialAmount = ch ? (ch.amount || 0) : firstPrice;
+      const initialMoisture = ch ? (Number(ch.scoreMoisture) || 5) : 5;
+      const initialRedness = ch ? (Number(ch.scoreRedness) || 5) : 5;
+      const initialTrouble = ch ? (Number(ch.scoreTrouble) || 5) : 5;
+      const initialNext = ch ? (ch.nextVisitDate || '') : addDays(TODAY, 14);
+      const escAttr = v => String(v ?? '').replace(/"/g, '&quot;');
+
       openModal(`
-        <form onsubmit="saveManualChart(event, '${customerId}')" class="p-6 space-y-4">
+        <form onsubmit="saveManualChart(event, '${customerId}', '${editChartId || ''}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
-            <h3 class="text-lg font-bold text-wood-900">디지털 관리 차트 작성</h3>
+            <h3 class="text-lg font-bold text-wood-900">${ch ? '관리 히스토리 수정' : '디지털 관리 차트 작성'}</h3>
             <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">방문 날짜</label>
-              <input id="chtDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="chtDate" type="date" value="${ch ? (ch.date || TODAY) : TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div class="relative searchable-combobox">
               <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램 (검색)</label>
-              <input type="hidden" id="chtProgId" value="${firstProg ? firstProg.id : ''}" />
+              <input type="hidden" id="chtProgId" value="${escAttr(initialProgId)}" />
               <div class="relative">
-                <input id="chtProgSearch" value="${firstProg ? firstProg.name.replace(/"/g, '&quot;') : ''}" onfocus="filterProgramAutocomplete('cht', this.value)" oninput="onProgramSearchInput('cht', this.value)" required autocomplete="off" placeholder="프로그램 검색..." class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+                <input id="chtProgSearch" value="${escAttr(initialProgName)}" onfocus="filterProgramAutocomplete('cht', this.value)" oninput="onProgramSearchInput('cht', this.value)" required autocomplete="off" placeholder="프로그램 검색..." class="w-full pl-3 pr-8 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
                 <button type="button" onclick="clearProgramAutocomplete('cht')" class="absolute right-2 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="검색어 지우기">&times;</button>
               </div>
               <div id="chtProgDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
@@ -3743,51 +3941,46 @@ function jsonResponse(obj) {
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">결제 방식</label>
               <select id="chtPay" onchange="onChtPayChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
-                <option value="카드">카드</option>
-                <option value="현금">현금</option>
-                <option value="계좌이체">계좌이체</option>
-                <option value="티켓차감">티켓차감</option>
-                <option value="정액권차감">정액권차감</option>
-                <option value="서비스(무료)">서비스(무료)</option>
+                ${payChoices.map(p => `<option value="${p}" ${initialPay === p ? 'selected' : ''}>${p}</option>`).join('')}
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-rose-700 mb-1">할인율 (%)</label>
-              <input id="chtDiscount" type="number" min="0" max="100" value="0" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
+              <input id="chtDiscount" type="number" min="0" max="100" value="${initialDiscount}" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-semibold text-rose-700 outline-none" />
             </div>
           </div>
-          <div id="chtTicketWrap" class="hidden">
+          <div id="chtTicketWrap" class="${initialPay === '정액권차감' ? '' : 'hidden'}">
             <label class="block text-xs font-semibold text-wood-700 mb-1">차감할 정액권 선택</label>
             <select id="chtTicketId" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
-              ${activeAmountTickets.length ? activeAmountTickets.map(t => `<option value="${t.id}">${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('') : `<option value="">보유 중인 정액권 없음</option>`}
+              ${activeAmountTickets.length ? activeAmountTickets.map(t => `<option value="${t.id}" ${ch && ch.ticketIdUsed === t.id ? 'selected' : ''}>${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('') : `<option value="">보유 중인 정액권 없음</option>`}
             </select>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">정가 (원)</label>
-              <input id="chtOrigPrice" type="number" value="${firstPrice}" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="chtOrigPrice" type="number" value="${initialOrig}" oninput="recalcChtAmount()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">최종 결제/차감 금액 (원)</label>
-              <input id="chtAmount" type="number" value="${firstPrice}" class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+              <input id="chtAmount" type="number" value="${initialAmount}" class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
             </div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">당일 피부 컨디션</label>
-            <input id="chtSkin" required placeholder="피부 상태, 유수분, 특이 반응 등" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="chtSkin" value="${escAttr(ch ? (ch.skinCondition || '') : '')}" required placeholder="피부 상태, 유수분, 특이 반응 등" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">사용 제품 / 아로마 블렌딩 레시피</label>
-            <input id="chtProd" placeholder="사용 앰플, 캐리어/에센셜 오일 배합" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="chtProd" value="${escAttr(ch && ch.productsUsed !== '-' ? (ch.productsUsed || '') : '')}" placeholder="사용 앰플, 캐리어/에센셜 오일 배합" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">홈케어 안내 사항</label>
-              <input id="chtHome" placeholder="권장 홈케어 방법" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="chtHome" value="${escAttr(ch && ch.homecareGuide !== '-' ? (ch.homecareGuide || '') : '')}" placeholder="권장 홈케어 방법" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">다음 권장 방문일 <span class="text-[10px] font-normal text-amber-700">(예약대기 자동등록)</span></label>
-              <input id="chtNext" type="date" value="${addDays(TODAY, 14)}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="chtNext" type="date" value="${initialNext}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 space-y-2">
@@ -3796,27 +3989,27 @@ function jsonResponse(obj) {
               <div>
                 <label class="block text-[11px] text-wood-500 mb-1">수분도</label>
                 <select id="chtScoreMoisture" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
-                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === initialMoisture ? 'selected' : ''}>${n}점</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] text-wood-500 mb-1">진정(홍조개선)</label>
                 <select id="chtScoreRedness" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
-                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === initialRedness ? 'selected' : ''}>${n}점</option>`).join('')}
                 </select>
               </div>
               <div>
                 <label class="block text-[11px] text-wood-500 mb-1">트러블 개선</label>
                 <select id="chtScoreTrouble" class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 text-xs outline-none">
-                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === 5 ? 'selected' : ''}>${n}점</option>`).join('')}
+                  ${[10,9,8,7,6,5,4,3,2,1].map(n => `<option value="${n}" ${n === initialTrouble ? 'selected' : ''}>${n}점</option>`).join('')}
                 </select>
               </div>
             </div>
-            <input id="chtBeforeAfter" placeholder="비포/애프터 변화 메모 (상담용)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+            <input id="chtBeforeAfter" value="${escAttr(ch ? (ch.beforeAfterMemo || '') : '')}" placeholder="비포/애프터 변화 메모 (상담용)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
           </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">저장</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 text-white text-sm font-semibold">${ch ? '수정 저장' : '저장'}</button>
           </div>
         </form>
       `);
@@ -3850,8 +4043,11 @@ function jsonResponse(obj) {
       document.getElementById('chtAmount').value = Math.round(orig * (1 - disc / 100));
     }
 
-    function saveManualChart(e, customerId) {
+    function saveManualChart(e, customerId, editChartId = '') {
       e.preventDefault();
+      const existingChart = editChartId ? state.charts.find(x => x.id === editChartId) : null;
+      const prevNextVisitDate = existingChart ? (existingChart.nextVisitDate || '') : '';
+
       let progId = document.getElementById('chtProgId').value;
       const progSearchText = (document.getElementById('chtProgSearch')?.value || '').trim();
       const origPriceForAuto = Number(document.getElementById('chtOrigPrice')?.value) || 0;
@@ -3864,21 +4060,30 @@ function jsonResponse(obj) {
       const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
       const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
       const amount = (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
+
+      // 기존 차트 수정 시 정액권 차감액 원복 후 재반영
+      if (existingChart && existingChart.paymentMethod === '정액권차감' && existingChart.ticketIdUsed) {
+        const oldTicket = state.tickets.find(x => x.id === existingChart.ticketIdUsed);
+        if (oldTicket && oldTicket.type === 'amount') {
+          oldTicket.remainingAmount = (Number(oldTicket.remainingAmount) || 0) + (Number(existingChart.amount) || 0);
+          if (oldTicket.remainingAmount > 0) oldTicket.status = 'active';
+        }
+      }
+
       let ticketId = '';
       if (payMethod === '정액권차감') {
         ticketId = document.getElementById('chtTicketId')?.value || '';
         const t = state.tickets.find(x => x.id === ticketId);
         if (t && t.type === 'amount') {
-          t.remainingAmount = Math.max(0, t.remainingAmount - amount);
+          t.remainingAmount = Math.max(0, (Number(t.remainingAmount) || 0) - amount);
           if (t.remainingAmount <= 0) t.status = 'used';
         }
       }
       const nextVisitDate = document.getElementById('chtNext').value;
-
-      state.charts.unshift({
-        id: genId('cht'),
+      const chartPayload = {
+        id: existingChart ? existingChart.id : genId('cht'),
         customerId,
-        appointmentId: '',
+        appointmentId: existingChart ? (existingChart.appointmentId || '') : '',
         date: document.getElementById('chtDate').value || TODAY,
         programId: progId,
         programName: prog ? prog.name : (progSearchText || '맞춤 관리'),
@@ -3895,14 +4100,21 @@ function jsonResponse(obj) {
         scoreRedness: Number(document.getElementById('chtScoreRedness')?.value) || 5,
         scoreTrouble: Number(document.getElementById('chtScoreTrouble')?.value) || 5,
         beforeAfterMemo: document.getElementById('chtBeforeAfter')?.value.trim() || ''
-      });
+      };
+
+      if (existingChart) {
+        Object.assign(existingChart, chartPayload);
+      } else {
+        state.charts.unshift(chartPayload);
+      }
 
       const cust = state.customers.find(c => c.id === customerId);
-      const createdPending = createPendingAppointmentFromNextVisit({
+      const pendingResult = syncPendingAppointmentFromNextVisit({
         customerId,
         customerName: cust ? cust.name : '고객',
         customerPhone: cust ? (cust.phone || '') : '',
-        date: nextVisitDate,
+        prevDate: prevNextVisitDate,
+        nextDate: nextVisitDate,
         startTime: '11:00',
         duration: prog ? (prog.duration || 60) : 60,
         programId: progId,
@@ -3912,11 +4124,21 @@ function jsonResponse(obj) {
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast(
-        createdPending
-          ? '관리 차트가 저장되었으며, 다음 권장 방문일이 캘린더에 [예약대기]로 등록되었습니다.'
-          : '디지털 관리 차트가 저장되었습니다.'
-      );
+      if (existingChart) {
+        showToast(
+          pendingResult === 'created'
+            ? '관리 히스토리가 수정되었으며, 다음 권장 방문일이 [예약대기]로 등록되었습니다.'
+            : pendingResult === 'updated'
+              ? '관리 히스토리 및 연동된 [예약대기] 날짜가 함께 수정되었습니다.'
+              : '관리 히스토리가 수정되었습니다.'
+        );
+      } else {
+        showToast(
+          pendingResult === 'created'
+            ? '관리 차트가 저장되었으며, 다음 권장 방문일이 캘린더에 [예약대기]로 등록되었습니다.'
+            : '디지털 관리 차트가 저장되었습니다.'
+        );
+      }
     }
 
     function deleteChart(id) {
