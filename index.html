@@ -530,8 +530,11 @@
 
       <!-- Inventory Logs -->
       <div class="bg-white rounded-2xl border border-cream-300 p-5">
-        <h3 class="text-base font-bold text-wood-900 mb-3">최근 입출고 및 시술 자동 차감 이력</h3>
-        <div id="inventoryLogsContainer" class="divide-y divide-cream-200 text-sm"></div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-base font-bold text-wood-900">최근 재고 관리 이력 (입출고 · 수정 · 시술차감)</h3>
+          <span id="inventoryLogsFilterBadge" class="hidden text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-cream-100 text-wood-600"></span>
+        </div>
+        <div id="inventoryLogsContainer" class="divide-y divide-cream-200 text-sm max-h-96 overflow-y-auto pr-1"></div>
       </div>
     </section>
 
@@ -745,6 +748,7 @@ function doPost(e) {
 function readSheetAsObjects(sheet, headers) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return [];
+  const sheetName = sheet.getName();
   const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
   const tz = Session.getScriptTimeZone();
   return values.map(row => {
@@ -752,7 +756,14 @@ function readSheetAsObjects(sheet, headers) {
     headers.forEach((h, i) => {
       let val = row[i];
       if (val instanceof Date) {
-        val = Utilities.formatDate(val, tz, h === 'startTime' ? 'HH:mm' : 'yyyy-MM-dd');
+        if (h === 'startTime') {
+          val = Utilities.formatDate(val, tz, 'HH:mm');
+        } else if (h === 'lastUpdated' || (sheetName === 'InventoryLogs' && h === 'date')) {
+          const hm = Utilities.formatDate(val, tz, 'HH:mm');
+          val = hm === '00:00' ? Utilities.formatDate(val, tz, 'yyyy-MM-dd') : Utilities.formatDate(val, tz, 'yyyy-MM-dd HH:mm');
+        } else {
+          val = Utilities.formatDate(val, tz, 'yyyy-MM-dd');
+        }
       }
       obj[h] = val;
     });
@@ -769,7 +780,9 @@ function writeObjectsToSheet(sheet, headers, items) {
     if (v === undefined || v === null) return '';
     return typeof v === 'object' ? JSON.stringify(v) : v;
   }));
-  ['startTime', 'phone', 'customerPhone'].forEach(colName => {
+  const textCols = ['startTime', 'phone', 'customerPhone', 'lastUpdated'];
+  if (sheet.getName() === 'InventoryLogs') textCols.push('date');
+  textCols.forEach(colName => {
     const colIdx = headers.indexOf(colName);
     if (colIdx >= 0) {
       sheet.getRange(2, colIdx + 1, rows.length, 1).setNumberFormat('@');
@@ -1038,6 +1051,34 @@ function jsonResponse(obj) {
       } catch (e) {}
     }
 
+    function formatDateTimeISO(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${day} ${hh}:${mm}`;
+    }
+
+    function normalizeDateTimeStr(val, fallback = '') {
+      if (val === undefined || val === null || val === '') return fallback;
+      const s = String(val).trim();
+      const dtMatch = s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})[ T](\d{1,2}):(\d{2})(?::\d{2})?$/);
+      if (dtMatch) {
+        return `${dtMatch[1]}-${dtMatch[2].padStart(2, '0')}-${dtMatch[3].padStart(2, '0')} ${dtMatch[4].padStart(2, '0')}:${dtMatch[5]}`;
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const dateOnly = s.match(/^(\d{4})[./-](\d{1,2})[./-](\d{1,2})$/);
+      if (dateOnly) {
+        return `${dateOnly[1]}-${dateOnly[2].padStart(2, '0')}-${dateOnly[3].padStart(2, '0')}`;
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return formatDateTimeISO(d);
+      }
+      return fallback;
+    }
+
     function normalizeDateStr(val, fallback = '') {
       if (val === undefined || val === null || val === '') return fallback;
       const s = String(val).trim();
@@ -1133,11 +1174,11 @@ function jsonResponse(obj) {
           currentStock: Number(i.currentStock) || 0,
           safetyStock: Number(i.safetyStock) || 0,
           unitPrice: Number(i.unitPrice) || 0,
-          lastUpdated: normalizeDateStr(i.lastUpdated, TODAY)
+          lastUpdated: normalizeDateTimeStr(i.lastUpdated, TODAY)
         })),
         inventoryLogs: arr('inventoryLogs').map(l => ({
           ...l,
-          date: normalizeDateStr(l.date, TODAY),
+          date: normalizeDateTimeStr(l.date, TODAY),
           itemName: String(l.itemName || ''),
           type: String(l.type || '출고')
         })),
@@ -3050,8 +3091,9 @@ function jsonResponse(obj) {
           const inv = state.inventory.find(i => i.id === prog.linkedInventoryId);
           const qty = Number(prog.linkedInventoryQty) || 1;
           if (inv) {
+            const nowDt = formatDateTimeISO();
             inv.currentStock = Math.max(0, Number(inv.currentStock) - qty);
-            inv.lastUpdated = TODAY;
+            inv.lastUpdated = nowDt;
             state.inventoryLogs.unshift({
               id: genId('log'),
               inventoryId: inv.id,
@@ -3059,7 +3101,7 @@ function jsonResponse(obj) {
               type: '시술차감',
               qty: -qty,
               note: `${a.customerName} (${a.programName}) 자동 차감`,
-              date: TODAY
+              date: nowDt
             });
           }
         }
@@ -4369,8 +4411,9 @@ function jsonResponse(obj) {
       });
 
       if (document.getElementById('psDeductStock')?.checked && inv) {
+        const nowDt = formatDateTimeISO();
         inv.currentStock = Math.max(0, Number(inv.currentStock) - qty);
-        inv.lastUpdated = TODAY;
+        inv.lastUpdated = nowDt;
         state.inventoryLogs.unshift({
           id: genId('log'),
           inventoryId: inv.id,
@@ -4378,7 +4421,7 @@ function jsonResponse(obj) {
           type: '출고',
           qty: -qty,
           note: `${cust ? cust.name : '고객'} 제품 판매 출고`,
-          date
+          date: date === TODAY ? nowDt : date
         });
       }
 
@@ -4553,6 +4596,7 @@ function jsonResponse(obj) {
                 </div>
                 <h4 class="text-base font-bold text-wood-900 mt-2">${item.name}</h4>
                 <p class="text-xs text-wood-500 mt-0.5">${item.brand || '브랜드 미지정'} · 단가 ${formatCurrency(item.unitPrice)}</p>
+                <p class="text-[11px] text-wood-400 mt-0.5 tabular-nums">최근 변경: ${item.lastUpdated || '-'}</p>
               </div>
 
               <div class="bg-cream-50 rounded-xl p-3 flex items-center justify-between">
@@ -4576,22 +4620,62 @@ function jsonResponse(obj) {
       }
 
       const logsEl = document.getElementById('inventoryLogsContainer');
-      if (!state.inventoryLogs || state.inventoryLogs.length === 0) {
-        logsEl.innerHTML = `<p class="py-6 text-center text-xs text-wood-400">입출고 이력이 없습니다.</p>`;
+      const logsFilterBadge = document.getElementById('inventoryLogsFilterBadge');
+      const rawLogs = state.inventoryLogs || [];
+      const filteredLogs = q
+        ? rawLogs.filter(l => {
+            const nameLow = String(l.itemName || '').toLowerCase();
+            const noteLow = String(l.note || '').toLowerCase();
+            const qLow = q.toLowerCase();
+            const qCompact = normalizeInventoryName(q);
+            return nameLow.includes(qLow) || noteLow.includes(qLow) || (qCompact && normalizeInventoryName(l.itemName).includes(qCompact));
+          })
+        : rawLogs;
+
+      if (logsFilterBadge) {
+        if (q) {
+          logsFilterBadge.textContent = `'${q}' 관련 이력 ${filteredLogs.length}건`;
+          logsFilterBadge.classList.remove('hidden');
+        } else {
+          logsFilterBadge.textContent = `최근 ${Math.min(filteredLogs.length, 30)}건 / 전체 ${filteredLogs.length}건`;
+          logsFilterBadge.classList.toggle('hidden', filteredLogs.length === 0);
+        }
+      }
+
+      const getInvLogBadgeClass = type => {
+        if (type === '입고') return 'bg-sage-100 text-sage-700';
+        if (type === '출고') return 'bg-amber-100 text-amber-800';
+        if (type === '수정') return 'bg-indigo-100 text-indigo-700';
+        if (type === '신규등록') return 'bg-emerald-100 text-emerald-700';
+        if (type === '삭제') return 'bg-rose-100 text-rose-700';
+        if (type === '시술차감') return 'bg-sky-100 text-sky-800';
+        return 'bg-cream-200 text-wood-700';
+      };
+
+      if (filteredLogs.length === 0) {
+        logsEl.innerHTML = `<p class="py-6 text-center text-xs text-wood-400">${q ? `'${q}'에 해당하는 재고 관리 이력이 없습니다.` : '재고 관리 이력이 없습니다.'}</p>`;
       } else {
-        logsEl.innerHTML = state.inventoryLogs.slice(0, 15).map(l => `
-          <div class="py-3 flex items-center justify-between gap-2 text-xs">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <span class="text-wood-400">${l.date}</span>
-                <span class="px-2 py-0.5 rounded-md font-bold ${l.type === '입고' ? 'bg-sage-100 text-sage-700' : l.type === '시술차감' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${l.type}</span>
-                <span class="font-bold text-wood-900 truncate">${l.itemName}</span>
+        logsEl.innerHTML = filteredLogs.slice(0, 30).map(l => {
+          const qtyNum = Number(l.qty) || 0;
+          const qtyText = (l.type === '수정' && qtyNum === 0)
+            ? '정보 수정'
+            : (qtyNum > 0 ? `+${qtyNum}` : `${qtyNum}`);
+          const qtyClass = (l.type === '수정' && qtyNum === 0)
+            ? 'text-indigo-600'
+            : (qtyNum > 0 ? 'text-sage-700' : (qtyNum < 0 ? 'text-rose-700' : 'text-wood-500'));
+          return `
+            <div class="py-3 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-wood-500 font-medium tabular-nums shrink-0">${l.date || '-'}</span>
+                  <span class="px-2 py-0.5 rounded-md font-bold shrink-0 ${getInvLogBadgeClass(l.type)}">${l.type}</span>
+                  <span class="font-bold text-wood-900 truncate">${l.itemName}</span>
+                </div>
+                ${l.note ? `<p class="text-wood-500 mt-1 break-words">${l.note}</p>` : ''}
               </div>
-              ${l.note ? `<p class="text-wood-500 mt-0.5">${l.note}</p>` : ''}
-            </div>
-            <span class="font-bold shrink-0 ${Number(l.qty) > 0 ? 'text-sage-700' : 'text-rose-700'}">${Number(l.qty) > 0 ? '+' : ''}${l.qty}</span>
-          </div>
-        `).join('');
+              <span class="font-bold shrink-0 ${qtyClass}">${qtyText}</span>
+            </div>`;
+        }).join('');
       }
     }
 
@@ -4729,6 +4813,8 @@ function jsonResponse(obj) {
         return;
       }
 
+      const nowDt = formatDateTimeISO();
+      const prevItem = editId ? state.inventory.find(i => i.id === editId) : null;
       const payload = {
         id: editId || genId('inv'),
         category,
@@ -4738,18 +4824,48 @@ function jsonResponse(obj) {
         safetyStock: Number(document.getElementById('invSafety').value) || 0,
         unit: document.getElementById('invUnit').value.trim() || '개',
         unitPrice: Number(document.getElementById('invPrice').value) || 0,
-        lastUpdated: TODAY
+        lastUpdated: nowDt
       };
       if (editId) {
         const idx = state.inventory.findIndex(i => i.id === editId);
         if (idx >= 0) state.inventory[idx] = payload;
+
+        const changes = [];
+        if (prevItem) {
+          if (prevItem.name !== payload.name) changes.push(`품목명 ${prevItem.name} → ${payload.name}`);
+          if ((prevItem.brand || '') !== payload.brand) changes.push(`브랜드 ${prevItem.brand || '없음'} → ${payload.brand || '없음'}`);
+          if (prevItem.category !== payload.category) changes.push(`분류 ${prevItem.category} → ${payload.category}`);
+          if (Number(prevItem.currentStock) !== payload.currentStock) changes.push(`수량 ${prevItem.currentStock}${prevItem.unit} → ${payload.currentStock}${payload.unit}`);
+          if (Number(prevItem.safetyStock) !== payload.safetyStock) changes.push(`안전재고 ${prevItem.safetyStock} → ${payload.safetyStock}`);
+          if (prevItem.unit !== payload.unit) changes.push(`단위 ${prevItem.unit} → ${payload.unit}`);
+          if (Number(prevItem.unitPrice) !== payload.unitPrice) changes.push(`단가 ${formatCurrency(prevItem.unitPrice)} → ${formatCurrency(payload.unitPrice)}`);
+        }
+        const stockDelta = prevItem ? (payload.currentStock - (Number(prevItem.currentStock) || 0)) : 0;
+        state.inventoryLogs.unshift({
+          id: genId('log'),
+          inventoryId: payload.id,
+          itemName: payload.name,
+          type: '수정',
+          qty: stockDelta,
+          note: changes.length ? changes.join(' · ') : '품목 정보 수정 저장',
+          date: nowDt
+        });
       } else {
         state.inventory.unshift(payload);
+        state.inventoryLogs.unshift({
+          id: genId('log'),
+          inventoryId: payload.id,
+          itemName: payload.name,
+          type: '신규등록',
+          qty: payload.currentStock,
+          note: `신규 품목 등록 (${payload.category} · 초기 수량 ${payload.currentStock}${payload.unit} · 단가 ${formatCurrency(payload.unitPrice)})`,
+          date: nowDt
+        });
       }
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast(editId ? '재고 품목이 수정되었습니다.' : '새 재고 품목이 등록되었습니다.');
+      showToast(editId ? '재고 품목이 수정되고 이력이 기록되었습니다.' : '새 재고 품목이 등록되었습니다.');
     }
 
     function openStockAdjustModal(invId, type) {
@@ -4788,18 +4904,21 @@ function jsonResponse(obj) {
       e.preventDefault();
       const item = state.inventory.find(i => i.id === invId);
       if (!item) return;
+      const nowDt = formatDateTimeISO();
       const qty = Math.max(1, Number(document.getElementById('adjQty').value) || 1);
       const delta = type === '입고' ? qty : -qty;
-      item.currentStock = Math.max(0, Number(item.currentStock) + delta);
-      item.lastUpdated = TODAY;
+      const beforeStock = Number(item.currentStock) || 0;
+      item.currentStock = Math.max(0, beforeStock + delta);
+      item.lastUpdated = nowDt;
+      const memoText = document.getElementById('adjNote').value.trim() || `수동 ${type}`;
       state.inventoryLogs.unshift({
         id: genId('log'),
         inventoryId: item.id,
         itemName: item.name,
         type,
         qty: delta,
-        note: document.getElementById('adjNote').value.trim() || `수동 ${type}`,
-        date: TODAY
+        note: `${memoText} (${beforeStock}${item.unit} → ${item.currentStock}${item.unit})`,
+        date: nowDt
       });
       saveState();
       closeModal();
@@ -4809,10 +4928,22 @@ function jsonResponse(obj) {
 
     function deleteInventoryItem(id) {
       showConfirm('품목 삭제', '이 재고 품목을 삭제하시겠습니까?', () => {
+        const target = state.inventory.find(i => i.id === id);
         state.inventory = state.inventory.filter(i => i.id !== id);
+        if (target) {
+          state.inventoryLogs.unshift({
+            id: genId('log'),
+            inventoryId: target.id,
+            itemName: target.name,
+            type: '삭제',
+            qty: -(Number(target.currentStock) || 0),
+            note: `품목 삭제 (삭제 시 잔여 수량 ${target.currentStock}${target.unit})`,
+            date: formatDateTimeISO()
+          });
+        }
         saveState();
         renderAllCurrent();
-        showToast('품목이 삭제되었습니다.', 'info');
+        showToast('품목이 삭제되고 이력이 기록되었습니다.', 'info');
       });
     }
 
@@ -5192,7 +5323,8 @@ function jsonResponse(obj) {
           skippedCount++;
           return;
         }
-        state.inventory.unshift({
+        const nowDt = formatDateTimeISO();
+        const newInv = {
           id: genId('inv'),
           category: item.category,
           brand: item.brand || '',
@@ -5201,7 +5333,17 @@ function jsonResponse(obj) {
           safetyStock: Number(item.safetyStock) || 0,
           unit: item.unit.trim() || '개',
           unitPrice: Number(item.unitPrice) || 0,
-          lastUpdated: TODAY
+          lastUpdated: nowDt
+        };
+        state.inventory.unshift(newInv);
+        state.inventoryLogs.unshift({
+          id: genId('log'),
+          inventoryId: newInv.id,
+          itemName: newInv.name,
+          type: '신규등록',
+          qty: newInv.currentStock,
+          note: `사진 일괄 등록 (초기 수량 ${newInv.currentStock}${newInv.unit} · 단가 ${formatCurrency(newInv.unitPrice)})`,
+          date: nowDt
         });
         addedCount++;
       });
