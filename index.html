@@ -317,6 +317,18 @@
             </div>
           </div>
         </div>
+
+        <!-- 일별 이동 컨트롤 / 월별 클릭 안내 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div id="salesDailyNav" class="inline-flex items-center gap-1 bg-cream-100 p-1 rounded-xl">
+            <button type="button" onclick="shiftSalesDaily(-1)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-cream-200 text-xs font-semibold text-wood-700 transition">◀ 하루 전</button>
+            <span id="salesDailyRangeLabel" class="px-2.5 text-xs font-bold text-wood-800"></span>
+            <button type="button" id="btnSalesDailyNext" onclick="shiftSalesDaily(1)" class="px-2.5 py-1 rounded-lg bg-white hover:bg-cream-200 disabled:opacity-40 text-xs font-semibold text-wood-700 transition">하루 후 ▶</button>
+            <button type="button" onclick="resetSalesDaily()" class="px-2.5 py-1 rounded-lg bg-cream-200 hover:bg-cream-300 text-xs font-medium text-wood-700 transition">오늘</button>
+          </div>
+          <p id="salesChartHint" class="text-[11px] text-wood-400">막대를 클릭하면 해당 날짜의 매출 상세 내역을 확인할 수 있습니다.</p>
+        </div>
+
         <div class="relative h-64">
           <canvas id="salesTrendChart"></canvas>
         </div>
@@ -969,6 +981,8 @@ function jsonResponse(obj) {
     let state = loadState();
     let currentView = 'dashboard';
     let salesChartMode = 'daily';
+    let salesDailyOffset = 0;   // 0: 오늘 기준 최근 7일, -1: 어제 기준 최근 7일 ...
+    let salesChartKeys = [];    // 그래프 막대 클릭 시 날짜(YYYY-MM-DD) 또는 월(YYYY-MM) 매핑용
     let calendarMode = 'month';
     let calendarCursor = new Date();
     let selectedCustomerId = state.customers[0]?.id || null;
@@ -1422,30 +1436,20 @@ function jsonResponse(obj) {
       document.getElementById('kpiTodayApptsSub').textContent = `확정 ${confirmedCount} · 대기 ${pendingCount}`;
       document.getElementById('kpiTodayDone').textContent = `${doneCount}건`;
 
-      // Today sales calculation
-      const todayCharts = state.charts.filter(c => c.date === TODAY);
-      let cardSum = 0, cashSum = 0, ticketCnt = 0;
-      todayCharts.forEach(c => {
-        const amt = Number(c.amount) || 0;
-        if (c.paymentMethod === '카드') cardSum += amt;
-        else if (c.paymentMethod === '현금' || c.paymentMethod === '계좌이체') cashSum += amt;
-        else if (c.paymentMethod === '티켓차감' || c.paymentMethod === '정액권차감') ticketCnt++;
+      // Today sales calculation (모든 결제 내역 통합 집계)
+      const todaySalesList = getUnifiedSalesRecords(TODAY, TODAY);
+      let totalTodaySales = 0, cardSum = 0, cashSum = 0, otherSum = 0;
+      todaySalesList.forEach(r => {
+        totalTodaySales += r.amount;
+        if (r.paymentMethod === '카드' || r.paymentMethod.includes('권 결제')) cardSum += r.amount;
+        else if (r.paymentMethod === '현금' || r.paymentMethod === '계좌이체') cashSum += r.amount;
+        else otherSum += r.amount;
       });
-      // Also include ticket purchases made today
-      const todayTickets = state.tickets.filter(t => t.purchaseDate === TODAY);
-      todayTickets.forEach(t => { cardSum += Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0; });
-      // Also include product sales made today
-      const todayProductSales = (state.productSales || []).filter(p => p.date === TODAY);
-      todayProductSales.forEach(p => {
-        const amt = Number(p.finalAmount) || 0;
-        if (p.paymentMethod === '카드') cardSum += amt;
-        else if (p.paymentMethod === '현금' || p.paymentMethod === '계좌이체') cashSum += amt;
-        else if (p.paymentMethod === '정액권차감') ticketCnt++;
-      });
+      const ticketCnt = state.charts.filter(c => c.date === TODAY && (c.paymentMethod === '티켓차감' || c.paymentMethod === '정액권차감')).length;
 
-      document.getElementById('kpiTodaySales').textContent = formatCurrency(cardSum + cashSum);
+      document.getElementById('kpiTodaySales').textContent = formatCurrency(totalTodaySales);
       document.getElementById('kpiTodaySalesBreakdown').textContent =
-        `카드 ${formatCurrency(cardSum)} · 현금/이체 ${formatCurrency(cashSum)} · 차감 ${ticketCnt}건`;
+        `카드 ${formatCurrency(cardSum)} · 현금/이체 ${formatCurrency(cashSum)}${otherSum > 0 ? ` · 기타/차감 ${formatCurrency(otherSum)}` : ''} · 차감 ${ticketCnt}건`;
 
       const lowStockCount = state.inventory.filter(i => Number(i.currentStock) <= Number(i.safetyStock)).length;
       document.getElementById('kpiLowStock').textContent = `${lowStockCount}건`;
@@ -1587,6 +1591,76 @@ function jsonResponse(obj) {
       }).join('');
     }
 
+    // 정액권 차감 금액도 결제 매출에 포함할지 여부 (true: 모든 결제/차감 금액 포함)
+    const INCLUDE_VOUCHER_DEDUCTION = true;
+
+    /** 기간 내 모든 결제 매출 내역 통합 조회 (KPI · 그래프 · 손익계산서 · 모달 공용) */
+    function getUnifiedSalesRecords(startDate, endDate) {
+      const records = [];
+
+      // 1) 관리 결제 (charts)
+      (state.charts || []).forEach(c => {
+        if (!c.date || c.date < startDate || c.date > endDate) return;
+        if (c.paymentMethod === '서비스(무료)') return;
+        if (!INCLUDE_VOUCHER_DEDUCTION && c.paymentMethod === '정액권차감') return;
+        const amt = Number(c.amount) || 0;
+        if (amt <= 0) return;
+        const cust = state.customers.find(x => x.id === c.customerId);
+        records.push({
+          date: c.date,
+          category: '관리결제',
+          customerName: cust ? cust.name : '미등록 고객',
+          phone: cust ? cust.phone : '',
+          itemName: c.programName + (Number(c.discountRate) > 0 ? ` (${c.discountRate}% 할인)` : ''),
+          paymentMethod: c.paymentMethod || '기타',
+          amount: amt,
+          note: c.skinCondition || ''
+        });
+      });
+
+      // 2) 관리권 / 정액권 판매 (tickets)
+      (state.tickets || []).forEach(t => {
+        if (!t.purchaseDate || t.purchaseDate < startDate || t.purchaseDate > endDate) return;
+        const paid = Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0;
+        if (paid <= 0) return;
+        const cust = state.customers.find(x => x.id === t.customerId);
+        records.push({
+          date: t.purchaseDate,
+          category: '관리권판매',
+          customerName: cust ? cust.name : '미등록 고객',
+          phone: cust ? cust.phone : '',
+          itemName: t.name,
+          paymentMethod: t.type === 'count' ? '횟수권 결제' : '정액권 결제',
+          amount: paid,
+          note: t.type === 'count'
+            ? `총 ${t.totalCount}회${Number(t.serviceCount) > 0 ? `(서비스 ${t.serviceCount}회)` : ''}`
+            : `충전 ${formatCurrency(t.totalAmount)}`
+        });
+      });
+
+      // 3) 제품 판매 (productSales)
+      (state.productSales || []).forEach(p => {
+        if (!p.date || p.date < startDate || p.date > endDate) return;
+        if (p.paymentMethod === '서비스(무료)') return;
+        if (!INCLUDE_VOUCHER_DEDUCTION && p.paymentMethod === '정액권차감') return;
+        const amt = Number(p.finalAmount) || 0;
+        if (amt <= 0) return;
+        const cust = state.customers.find(x => x.id === p.customerId);
+        records.push({
+          date: p.date,
+          category: '제품판매',
+          customerName: cust ? cust.name : '미등록 고객',
+          phone: cust ? cust.phone : '',
+          itemName: `${p.productName} (${p.qty}개)` + (Number(p.discountRate) > 0 ? ` (${p.discountRate}% 할인)` : ''),
+          paymentMethod: p.paymentMethod || '기타',
+          amount: amt,
+          note: p.note || ''
+        });
+      });
+
+      return records.sort((a, b) => b.date.localeCompare(a.date));
+    }
+
     function setSalesChartMode(mode) {
       salesChartMode = mode;
       document.getElementById('btnChartDaily').className = mode === 'daily'
@@ -1595,116 +1669,290 @@ function jsonResponse(obj) {
       document.getElementById('btnChartMonthly').className = mode === 'monthly'
         ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white text-wood-800 shadow-xs transition'
         : 'px-3.5 py-1.5 rounded-lg text-xs font-medium text-wood-500 hover:text-wood-800 transition';
+
+      const navEl = document.getElementById('salesDailyNav');
+      if (navEl) navEl.classList.toggle('hidden', mode !== 'daily');
+
+      const hintEl = document.getElementById('salesChartHint');
+      if (hintEl) {
+        hintEl.textContent = mode === 'monthly'
+          ? '월 막대를 클릭하면 해당 월의 일자별 매출 리스트를 확인할 수 있습니다.'
+          : '막대를 클릭하면 해당 날짜의 매출 상세 내역을 확인할 수 있습니다.';
+      }
       renderDashboardCharts();
+    }
+
+    function shiftSalesDaily(delta) {
+      // 미래 날짜로 넘어가지 않도록 최대 0(오늘)까지만 허용
+      salesDailyOffset = Math.min(0, salesDailyOffset + delta);
+      renderDashboardCharts();
+    }
+
+    function resetSalesDaily() {
+      salesDailyOffset = 0;
+      renderDashboardCharts();
+    }
+
+    /** 월별 매출 막대 클릭 시: 해당 월의 일자별 매출 리스트 모달 */
+    function openMonthlyDailySalesModal(ym) {
+      const [yearStr, monthStr] = ym.split('-');
+      const monthRecords = getUnifiedSalesRecords(`${ym}-01`, `${ym}-31`);
+      const monthTotal = monthRecords.reduce((s, r) => s + r.amount, 0);
+
+      // 날짜별 그룹화
+      const grouped = {};
+      monthRecords.forEach(r => {
+        if (!grouped[r.date]) grouped[r.date] = [];
+        grouped[r.date].push(r);
+      });
+      const sortedDates = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">${yearStr}년 ${Number(monthStr)}월 일자별 매출 리스트</h3>
+              <p class="text-xs text-wood-500 mt-0.5">총 ${monthRecords.length}건 · 합계 <strong class="text-sage-700">${formatCurrency(monthTotal)}</strong></p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          ${sortedDates.length === 0 ? `
+            <p class="py-10 text-center text-sm text-wood-400 bg-cream-50 rounded-xl">해당 월에 기록된 매출 내역이 없습니다.</p>
+          ` : `
+            <div class="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              ${sortedDates.map(dStr => {
+                const items = grouped[dStr];
+                const daySum = items.reduce((s, r) => s + r.amount, 0);
+                return `
+                  <div class="rounded-xl border border-cream-300 overflow-hidden">
+                    <div class="px-3.5 py-2 bg-cream-100 flex items-center justify-between text-xs">
+                      <span class="font-bold text-wood-900">${dStr} (${items.length}건)</span>
+                      <span class="font-bold text-sage-700">${formatCurrency(daySum)}</span>
+                    </div>
+                    <div class="divide-y divide-cream-200 bg-white px-3.5">
+                      ${items.map(r => `
+                        <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                              <span class="px-1.5 py-0.5 rounded bg-cream-200 text-wood-700 font-semibold text-[10px]">${r.category}</span>
+                              <span class="font-bold text-wood-900">${r.customerName}</span>
+                            </div>
+                            <p class="text-wood-600 truncate mt-0.5">${r.itemName}</p>
+                          </div>
+                          <div class="text-right shrink-0">
+                            <span class="font-bold text-wood-900 block">${formatCurrency(r.amount)}</span>
+                            <span class="text-[11px] text-wood-500">${r.paymentMethod}</span>
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">닫기</button>
+          </div>
+        </div>
+      `);
+    }
+
+    /** 일별 매출 막대 클릭 시: 해당 일자 매출 상세 모달 */
+    function openDailySalesDetailModal(dateStr) {
+      const dayRecords = getUnifiedSalesRecords(dateStr, dateStr);
+      const dayTotal = dayRecords.reduce((s, r) => s + r.amount, 0);
+
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">${dateStr} 매출 상세 내역</h3>
+              <p class="text-xs text-wood-500 mt-0.5">총 ${dayRecords.length}건 · 합계 <strong class="text-sage-700">${formatCurrency(dayTotal)}</strong></p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          ${dayRecords.length === 0 ? `
+            <p class="py-8 text-center text-sm text-wood-400 bg-cream-50 rounded-xl">해당 날짜에 기록된 매출 내역이 없습니다.</p>
+          ` : `
+            <div class="divide-y divide-cream-200 max-h-80 overflow-y-auto border border-cream-200 rounded-xl px-3.5">
+              ${dayRecords.map(r => `
+                <div class="py-3 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded bg-cream-200 text-wood-700 font-semibold text-[10px]">${r.category}</span>
+                      <span class="font-bold text-wood-900">${r.customerName}</span>
+                    </div>
+                    <p class="text-wood-600 truncate mt-0.5">${r.itemName}</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span class="font-bold text-wood-900 block">${formatCurrency(r.amount)}</span>
+                    <span class="text-[11px] text-wood-500">${r.paymentMethod}</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+
+          <div class="pt-2 flex justify-end">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">닫기</button>
+          </div>
+        </div>
+      `);
     }
 
     function renderDashboardCharts() {
       if (typeof Chart === 'undefined') return;
       try {
-      // 1. Sales Trend Chart
-      const labels = [];
-      const values = [];
+        // 1. Sales Trend Chart (통합 매출 집계 + 일별 이동 + 막대 클릭 연동)
+        const labels = [];
+        const values = [];
+        salesChartKeys = [];
 
-      if (salesChartMode === 'daily') {
-        for (let i = 6; i >= 0; i--) {
-          const dStr = addDays(TODAY, -i);
-          labels.push(dStr.slice(5));
-          const chartSum = state.charts
-            .filter(c => c.date === dStr && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
-            .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-          const ticketSum = state.tickets
-            .filter(t => t.purchaseDate === dStr)
-            .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
-          const prodSum = (state.productSales || [])
-            .filter(p => p.date === dStr && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
-            .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
-          values.push(chartSum + ticketSum + prodSum);
-        }
-      } else {
-        const now = new Date();
-        for (let i = 5; i >= 0; i--) {
-          const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
-          const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
-          labels.push(`${dt.getMonth() + 1}월`);
-          const chartSum = state.charts
-            .filter(c => c.date && c.date.startsWith(ym) && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
-            .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-          const ticketSum = state.tickets
-            .filter(t => t.purchaseDate && t.purchaseDate.startsWith(ym))
-            .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
-          const prodSum = (state.productSales || [])
-            .filter(p => p.date && p.date.startsWith(ym) && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
-            .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
-          values.push(chartSum + ticketSum + prodSum);
-        }
-      }
+        if (salesChartMode === 'daily') {
+          const startDate = addDays(TODAY, salesDailyOffset - 6);
+          const endDate = addDays(TODAY, salesDailyOffset);
+          const rangeRecords = getUnifiedSalesRecords(startDate, endDate);
 
-      if (salesTrendChartInstance) salesTrendChartInstance.destroy();
-      const ctxSales = document.getElementById('salesTrendChart').getContext('2d');
-      salesTrendChartInstance = new Chart(ctxSales, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [{
-            label: '매출액 (원)',
-            data: values,
-            backgroundColor: '#8B6F56',
-            hoverBackgroundColor: '#735A44',
-            borderRadius: 8,
-            maxBarThickness: 42
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            y: {
-              beginAtZero: true,
-              grid: { color: '#F3ECE1' },
-              ticks: { callback: v => (v / 10000) + '만' }
+          for (let i = 6; i >= 0; i--) {
+            const dStr = addDays(TODAY, salesDailyOffset - i);
+            labels.push(dStr.slice(5));
+            salesChartKeys.push(dStr);
+            const sum = rangeRecords
+              .filter(r => r.date === dStr)
+              .reduce((s, r) => s + r.amount, 0);
+            values.push(sum);
+          }
+
+          const rangeLabelEl = document.getElementById('salesDailyRangeLabel');
+          if (rangeLabelEl) rangeLabelEl.textContent = `${startDate.slice(5)} ~ ${endDate.slice(5)}`;
+          const nextBtn = document.getElementById('btnSalesDailyNext');
+          if (nextBtn) nextBtn.disabled = salesDailyOffset >= 0;
+        } else {
+          const now = new Date();
+          for (let i = 5; i >= 0; i--) {
+            const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            labels.push(`${dt.getMonth() + 1}월`);
+            salesChartKeys.push(ym);
+            const sum = getUnifiedSalesRecords(`${ym}-01`, `${ym}-31`)
+              .reduce((s, r) => s + r.amount, 0);
+            values.push(sum);
+          }
+        }
+
+        if (salesTrendChartInstance) salesTrendChartInstance.destroy();
+        const ctxSales = document.getElementById('salesTrendChart').getContext('2d');
+        salesTrendChartInstance = new Chart(ctxSales, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: '매출액 (원)',
+              data: values,
+              backgroundColor: '#8B6F56',
+              hoverBackgroundColor: '#735A44',
+              borderRadius: 8,
+              maxBarThickness: 42
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            onHover: (event, elements) => {
+              if (event?.native?.target) {
+                event.native.target.style.cursor = elements.length ? 'pointer' : 'default';
+              }
             },
-            x: { grid: { display: false } }
+            onClick: (event, elements) => {
+              if (!elements || elements.length === 0) return;
+              const key = salesChartKeys[elements[0].index];
+              if (!key) return;
+              if (salesChartMode === 'monthly') {
+                openMonthlyDailySalesModal(key);
+              } else {
+                openDailySalesDetailModal(key);
+              }
+            },
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                beginAtZero: true,
+                grid: { color: '#F3ECE1' },
+                ticks: { callback: v => (v / 10000) + '만' }
+              },
+              x: { grid: { display: false } }
+            }
           }
-        }
-      });
+        });
 
-      // 2. Popular Programs Doughnut
-      const counts = {};
-      state.charts.forEach(c => {
-        counts[c.programName] = (counts[c.programName] || 0) + 1;
-      });
-      const pLabels = Object.keys(counts);
-      const pData = Object.values(counts);
+        // 2. Popular Programs Doughnut
+        const counts = {};
+        state.charts.forEach(c => {
+          counts[c.programName] = (counts[c.programName] || 0) + 1;
+        });
+        const pLabels = Object.keys(counts);
+        const pData = Object.values(counts);
 
-      if (programPieChartInstance) programPieChartInstance.destroy();
-      const ctxPie = document.getElementById('programPieChart').getContext('2d');
-      programPieChartInstance = new Chart(ctxPie, {
-        type: 'doughnut',
-        data: {
-          labels: pLabels.length ? pLabels : ['데이터 없음'],
-          datasets: [{
-            data: pData.length ? pData : [1],
-            backgroundColor: ['#8B6F56', '#C8B29B', '#6B8E70', '#D9A773', '#AE9378', '#E5DDD3'],
-            borderWidth: 2,
-            borderColor: '#FFFFFF'
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          cutout: '62%',
-          plugins: {
-            legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+        if (programPieChartInstance) programPieChartInstance.destroy();
+        const ctxPie = document.getElementById('programPieChart').getContext('2d');
+        programPieChartInstance = new Chart(ctxPie, {
+          type: 'doughnut',
+          data: {
+            labels: pLabels.length ? pLabels : ['데이터 없음'],
+            datasets: [{
+              data: pData.length ? pData : [1],
+              backgroundColor: ['#8B6F56', '#C8B29B', '#6B8E70', '#D9A773', '#AE9378', '#E5DDD3'],
+              borderWidth: 2,
+              borderColor: '#FFFFFF'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } }
+            }
           }
-        }
-      });
+        });
       } catch (err) {
         console.warn('Dashboard chart render skipped:', err);
       }
     }
 
-     function renderSourceAndReferralStats() {
+
+    /** 수기 입력한 프로그램이 목록에 없으면 신규 프로그램으로 자동 등록 */
+    function ensureProgramExists(rawName, duration = 60, priceSingle = 0) {
+      const cleanName = String(rawName || '').trim();
+      if (!cleanName) return null;
+      const normTarget = cleanName.replace(/\s+/g, '').toLowerCase();
+      const existing = state.programs.find(p =>
+        String(p.name || '').replace(/\s+/g, '').toLowerCase() === normTarget
+      );
+      if (existing) return existing;
+
+      const newProg = {
+        id: genId('prg'),
+        category: '기타',
+        name: cleanName,
+        duration: Number(duration) || 60,
+        priceSingle: Number(priceSingle) || 0,
+        price3: 0,
+        price5: 0,
+        price10: 0,
+        customPrices: [],
+        linkedInventoryId: '',
+        linkedInventoryQty: 1
+      };
+      state.programs.push(newProg);
+      return newProg;
+    }
+
+    function renderSourceAndReferralStats() {
       // 1. 유입경로별 고객 통계
       const sourceCounts = {};
       state.customers.forEach(c => {
@@ -1910,17 +2158,9 @@ function jsonResponse(obj) {
       if (monthInput) monthInput.value = selectedPnlMonth;
       const ym = selectedPnlMonth;
 
-      // 1. Total Revenue for selected month
-      const chartRev = state.charts
-        .filter(c => c.date && c.date.startsWith(ym) && c.paymentMethod !== '티켓차감' && c.paymentMethod !== '정액권차감' && c.paymentMethod !== '서비스(무료)')
-        .reduce((s, c) => s + (Number(c.amount) || 0), 0);
-      const ticketRev = state.tickets
-        .filter(t => t.purchaseDate && t.purchaseDate.startsWith(ym))
-        .reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
-      const prodRev = (state.productSales || [])
-        .filter(p => p.date && p.date.startsWith(ym) && p.paymentMethod !== '정액권차감' && p.paymentMethod !== '서비스(무료)')
-        .reduce((s, p) => s + (Number(p.finalAmount) || 0), 0);
-      const totalRevenue = chartRev + ticketRev + prodRev;
+      // 1. Total Revenue for selected month (통합 매출 집계와 동일 기준)
+      const totalRevenue = getUnifiedSalesRecords(`${ym}-01`, `${ym}-31`)
+        .reduce((s, r) => s + r.amount, 0);
 
       // 2. Inventory Purchase Cost (auto-calculated from '입고' logs in selected month)
       const stockInLogs = state.inventoryLogs.filter(l => l.date && l.date.startsWith(ym) && l.type === '입고' && Number(l.qty) > 0);
@@ -2402,11 +2642,12 @@ function jsonResponse(obj) {
       let customerId = document.getElementById('aptCustomerId').value;
       const customerName = document.getElementById('aptCustomerName').value.trim();
       const customerPhone = document.getElementById('aptCustomerPhone').value.trim();
+      const durationVal = Number(document.getElementById('aptDuration').value) || 60;
       let programId = document.getElementById('aptProgramId').value;
       const programSearchText = (document.getElementById('aptProgramSearch')?.value || '').trim();
       let prog = state.programs.find(p => p.id === programId);
       if (!prog && programSearchText) {
-        prog = state.programs.find(p => p.name.toLowerCase() === programSearchText.toLowerCase());
+        prog = ensureProgramExists(programSearchText, durationVal, 0);
         if (prog) programId = prog.id;
       }
 
@@ -3613,9 +3854,10 @@ function jsonResponse(obj) {
       e.preventDefault();
       let progId = document.getElementById('chtProgId').value;
       const progSearchText = (document.getElementById('chtProgSearch')?.value || '').trim();
+      const origPriceForAuto = Number(document.getElementById('chtOrigPrice')?.value) || 0;
       let prog = state.programs.find(p => p.id === progId);
       if (!prog && progSearchText) {
-        prog = state.programs.find(p => p.name.toLowerCase() === progSearchText.toLowerCase());
+        prog = ensureProgramExists(progSearchText, 60, origPriceForAuto);
         if (prog) progId = prog.id;
       }
       const payMethod = document.getElementById('chtPay').value;
