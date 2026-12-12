@@ -1,0 +1,44 @@
+# ==========================================
+# 보안 및 민감 정보 보호 (.gitignore)
+# 공개 GitHub 저장소에 고객 데이터·비밀키·백업 파일이
+# 실수로 업로드되는 것을 차단합니다.
+# ==========================================
+
+# 1. 환경변수 / 인증서 / 비밀키 / 토큰 파일
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*secret*
+*token*
+*credential*
+.git-credentials
+
+# 2. 고객 데이터 백업 및 내보내기 파일
+*.json
+*.csv
+*.xlsx
+*.xls
+*.tsv
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*backup*
+*export*
+
+# 3. 임시·백업 파일 및 로그
+*.bak
+*.tmp
+*.temp
+*.orig
+*.log
+
+# 4. OS 및 에디터 설정 파일
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
