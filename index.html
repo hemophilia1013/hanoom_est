@@ -798,13 +798,17 @@ function doPost(e) {
 
 function readSheetAsObjects(sheet, headers) {
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) return [];
+  const lastCol = sheet.getLastColumn();
+  if (lastRow < 2 || lastCol < 1) return [];
   const sheetName = sheet.getName();
-  const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+  const actualHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h || '').trim());
+  const values = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
   const tz = Session.getScriptTimeZone();
   return values.map(row => {
     const obj = {};
-    headers.forEach((h, i) => {
+    headers.forEach(h => { obj[h] = ''; });
+    actualHeaders.forEach((h, i) => {
+      if (!h) return;
       let val = row[i];
       if (val instanceof Date) {
         if (h === 'startTime') {
