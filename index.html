@@ -631,6 +631,18 @@
           </div>
         </div>
 
+        <!-- Google Drive Auto Backup Panel -->
+        <div class="p-4 rounded-xl bg-sage-50/70 border border-sage-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-bold text-sage-800">🛡️ Google Drive 자동 백업 (최근 30일분 보관)</p>
+            <p id="gasBackupStatusText" class="text-[11px] text-sage-700 mt-0.5">내 Google Drive의 [한움에스테틱_CRM_자동백업] 폴더에 스프레드시트 사본을 자동 보관합니다.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <button type="button" onclick="runGasBackupAction('runBackupNow')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-sage-100 border border-sage-200 text-sage-800 text-xs font-semibold transition">지금 즉시 백업</button>
+            <button type="button" onclick="runGasBackupAction('setupAutoBackup')" class="px-3.5 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition shadow-xs">매일 새벽 3시 자동백업 켜기</button>
+          </div>
+        </div>
+
         <!-- Deployment Steps -->
         <div class="bg-cream-100 rounded-xl p-4 text-xs text-wood-700 space-y-1.5">
           <p class="font-bold text-wood-900 text-sm mb-2">📌 Google Sheets + GAS 3분 연동 가이드</p>
@@ -742,6 +754,37 @@ const KEY_MAP = {
   therapists: 'Therapists'
 };
 
+const BACKUP_FOLDER_NAME = '한움에스테틱_CRM_자동백업';
+const BACKUP_KEEP_COUNT = 30;
+
+function createDailyBackup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const tz = Session.getScriptTimeZone() || 'Asia/Seoul';
+  const stamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd_HHmm');
+  const folders = DriveApp.getFoldersByName(BACKUP_FOLDER_NAME);
+  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(BACKUP_FOLDER_NAME);
+  const copied = DriveApp.getFileById(ss.getId()).makeCopy('한움에스테틱_CRM_백업_' + stamp, folder);
+  const files = [];
+  const iter = folder.getFiles();
+  while (iter.hasNext()) {
+    const f = iter.next();
+    files.push({ file: f, created: f.getDateCreated().getTime() });
+  }
+  files.sort((a, b) => b.created - a.created);
+  for (let i = BACKUP_KEEP_COUNT; i < files.length; i++) files[i].file.setTrashed(true);
+  return { fileName: copied.getName(), folderName: BACKUP_FOLDER_NAME, totalKept: Math.min(files.length, BACKUP_KEEP_COUNT), backedUpAt: stamp };
+}
+
+function setupAutoBackupTrigger(hour) {
+  const targetHour = typeof hour === 'number' ? hour : 3;
+  ScriptApp.getProjectTriggers().forEach(t => {
+    if (t.getHandlerFunction() === 'createDailyBackup') ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('createDailyBackup').timeBased().everyDays(1).atHour(targetHour).create();
+  const firstBackup = createDailyBackup();
+  return { message: '매일 새벽 ' + targetHour + '시 자동 백업 설정 완료 (' + firstBackup.fileName + ')', backup: firstBackup };
+}
+
 function setupSheets() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(SHEET_SCHEMAS).forEach(name => {
@@ -787,6 +830,14 @@ function doPost(e) {
         writeObjectsToSheet(sheet, SHEET_SCHEMAS[sheetName], payload.data[stateKey] || []);
       });
       return jsonResponse({ status: 'ok', message: '전체 동기화 완료', syncedAt: new Date().toISOString() });
+    }
+    if (payload.action === 'runBackupNow') {
+      const info = createDailyBackup();
+      return jsonResponse({ status: 'ok', message: 'Google Drive [' + info.folderName + ']에 백업 완료: ' + info.fileName, backup: info });
+    }
+    if (payload.action === 'setupAutoBackup') {
+      const res = setupAutoBackupTrigger(3);
+      return jsonResponse({ status: 'ok', message: res.message, backup: res.backup });
     }
     return jsonResponse({ status: 'error', message: '지원하지 않는 요청입니다.' });
   } catch (err) {
@@ -1522,6 +1573,34 @@ function jsonResponse(obj) {
       safeStorageSet(GAS_URL_KEY, input);
       showToast('GAS URL이 저장되었습니다. 연결을 테스트합니다...', 'success');
       syncWithGAS('pull');
+    }
+
+    async function runGasBackupAction(action) {
+      const url = getGasUrl();
+      if (!url) {
+        showToast('먼저 GAS 웹 앱 URL을 저장하고 연결해 주세요.', 'info');
+        return;
+      }
+      const statusEl = document.getElementById('gasBackupStatusText');
+      if (statusEl) statusEl.textContent = action === 'setupAutoBackup' ? '자동 백업 트리거 설정 및 초기 백업 실행 중...' : 'Google Drive 백업 생성 중...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action })
+        });
+        const json = await res.json();
+        if (json.status === 'ok') {
+          if (statusEl) statusEl.textContent = `✅ ${json.message}`;
+          showToast(json.message, 'success');
+        } else {
+          throw new Error(json.message || '백업 요청 실패');
+        }
+      } catch (err) {
+        console.error('GAS backup error:', err);
+        if (statusEl) statusEl.textContent = '⚠ Drive/트리거 권한이 최초 1회 필요합니다. Apps Script 편집기에서 setupAutoBackupTrigger()를 1회 실행해 권한을 승인해 주세요.';
+        showToast('Apps Script에서 Drive 권한 최초 1회 승인이 필요합니다.', 'info');
+      }
     }
 
     /*************************************************************************
