@@ -367,6 +367,18 @@
         </div>
       </div>
 
+      <!-- Monthly Birthday Alerts -->
+      <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-wood-900">🎂 이달의 생일 고객 자동 알림</h3>
+            <p class="text-xs text-wood-500 mt-0.5">이번 달 생일 고객을 자동으로 모아 축하 문자 복사 및 생일 서비스 혜택을 바로 지급할 수 있습니다.</p>
+          </div>
+          <span id="birthdayAlertCountBadge" class="self-start sm:self-auto text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700">이달의 생일 0명</span>
+        </div>
+        <div id="birthdayAlertContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
       <!-- Dormant / Retouch & Low Ticket Alerts -->
       <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
@@ -394,6 +406,13 @@
           </div>
         </div>
         <div id="pnlSummaryCards" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div class="pt-3 border-t border-cream-200">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-wood-700">선택 월 담당 관리사별 실적 (시술 건수 · 매출 · 예상 인센티브)</span>
+            <button type="button" onclick="navigate('settings')" class="text-[11px] font-semibold text-wood-500 hover:text-wood-800 hover:underline">관리사 설정 &rarr;</button>
+          </div>
+          <div id="pnlTherapistStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs"></div>
+        </div>
         <div class="pt-2 border-t border-cream-200">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-bold text-wood-700">선택 월 지출 및 고정비 내역</span>
@@ -550,7 +569,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
           <div>
             <h3 class="text-lg font-bold text-wood-900">관리 프로그램 &amp; 가격표</h3>
-            <p class="text-xs text-wood-500 mt-0.5">소요 시간, 1·3·5·10회 및 추가 회차 가격과 시술 완료 시 자동 차감될 재고 품목을 관리합니다.</p>
+            <p class="text-xs text-wood-500 mt-0.5">소요 시간, 횟수/샷 차감 단위, 자유 회차·샷 패키지 가격과 시술 완료 시 자동 차감될 재고 품목을 관리합니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <button onclick="openProgramPhotoImportModal()" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-medium transition shadow-sm flex items-center gap-1.5">
@@ -563,6 +582,34 @@
           </div>
         </div>
         <div id="programListContainer" class="overflow-x-auto"></div>
+      </div>
+
+      <!-- Promotion & Period Discount Management -->
+      <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-lg font-bold text-wood-900">기간 한정 프로모션 &amp; 할인 관리</h3>
+            <p class="text-xs text-wood-500 mt-0.5">특정 기간 동안 프로그램·제품에 프로모션 할인을 설정하면 정산·차트·제품판매·관리권 등록 시 자동 적용됩니다.</p>
+          </div>
+          <button onclick="openPromotionModal()" class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium transition shadow-xs">
+            + 프로모션 등록
+          </button>
+        </div>
+        <div id="promotionListContainer" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Therapist / Staff Management -->
+      <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-lg font-bold text-wood-900">담당 관리사(테라피스트) &amp; 인센티브 설정</h3>
+            <p class="text-xs text-wood-500 mt-0.5">예약·관리 차트에 담당 관리사를 지정하면 대시보드에서 월별 관리사별 시술 건수·매출·인센티브가 자동 집계됩니다.</p>
+          </div>
+          <button onclick="openTherapistModal()" class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-medium transition shadow-xs">
+            + 관리사 추가
+          </button>
+        </div>
+        <div id="therapistListContainer" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
       </div>
 
       <!-- GAS Connection Panel -->
@@ -670,13 +717,15 @@
 const SHEET_SCHEMAS = {
   Customers: ['id','name','phone','birthDate','source','referrerId','referrerName','grade','skinType','allergies','memo','createdAt'],
   Tickets: ['id','customerId','type','name','totalCount','serviceCount','remainingCount','totalAmount','paidAmount','bonusAmount','remainingAmount','discountRate','purchaseDate','status'],
-  Charts: ['id','customerId','appointmentId','date','programId','programName','paymentMethod','originalPrice','discountRate','amount','skinCondition','productsUsed','homecareGuide','nextVisitDate','ticketIdUsed','scoreMoisture','scoreRedness','scoreTrouble','beforeAfterMemo'],
+  Charts: ['id','customerId','appointmentId','date','programId','programName','therapist','paymentMethod','originalPrice','discountRate','amount','skinCondition','productsUsed','homecareGuide','nextVisitDate','ticketIdUsed','shotsDeducted','scoreMoisture','scoreRedness','scoreTrouble','beforeAfterMemo','beforePhoto','afterPhoto'],
   ProductSales: ['id','customerId','date','inventoryId','productName','qty','unitPrice','discountRate','finalAmount','paymentMethod','ticketIdUsed','note'],
-  Appointments: ['id','customerId','customerName','customerPhone','date','startTime','duration','programId','programName','status','requestNote'],
+  Appointments: ['id','customerId','customerName','customerPhone','date','startTime','duration','programId','programName','therapist','status','requestNote'],
   Inventory: ['id','category','name','brand','unit','currentStock','safetyStock','unitPrice','lastUpdated'],
   InventoryLogs: ['id','inventoryId','itemName','type','qty','note','date'],
-  Programs: ['id','name','category','duration','priceSingle','price3','price5','price10','customPrices','linkedInventoryId','linkedInventoryQty'],
-  Expenses: ['id','date','category','name','amount','note']
+  Programs: ['id','name','category','duration','unitType','defaultShots','priceSingle','price3','price5','price10','customPrices','linkedInventoryId','linkedInventoryQty'],
+  Expenses: ['id','date','category','name','amount','note'],
+  Promotions: ['id','name','targetType','targetId','targetName','discountType','discountValue','startDate','endDate','active','note'],
+  Therapists: ['id','name','role','commissionRate','active','note']
 };
 
 const KEY_MAP = {
@@ -688,7 +737,9 @@ const KEY_MAP = {
   inventory: 'Inventory',
   inventoryLogs: 'InventoryLogs',
   programs: 'Programs',
-  expenses: 'Expenses'
+  expenses: 'Expenses',
+  promotions: 'Promotions',
+  therapists: 'Therapists'
 };
 
 function setupSheets() {
@@ -1123,6 +1174,8 @@ function jsonResponse(obj) {
             name: String(p.name || ''),
             category: String(p.category || '페이셜'),
             duration: Number(p.duration) || 60,
+            unitType: p.unitType === 'shot' ? 'shot' : 'count',
+            defaultShots: Number(p.defaultShots) || 100,
             priceSingle: Number(p.priceSingle) || 0,
             price3: Number(p.price3) || 0,
             price5: Number(p.price5) || 0,
@@ -1155,6 +1208,7 @@ function jsonResponse(obj) {
           startTime: normalizeTimeStr(a.startTime, '11:00'),
           duration: Number(a.duration) || 60,
           programName: String(a.programName || '맞춤 관리'),
+          therapist: String(a.therapist || ''),
           status: String(a.status || '예약확정')
         })),
         charts: arr('charts').map(ch => ({
@@ -1162,8 +1216,11 @@ function jsonResponse(obj) {
           date: normalizeDateStr(ch.date, TODAY),
           nextVisitDate: normalizeDateStr(ch.nextVisitDate, ''),
           programName: String(ch.programName || ''),
+          therapist: String(ch.therapist || ''),
           paymentMethod: String(ch.paymentMethod || '카드'),
-          skinCondition: String(ch.skinCondition || '')
+          skinCondition: String(ch.skinCondition || ''),
+          beforePhoto: String(ch.beforePhoto || ''),
+          afterPhoto: String(ch.afterPhoto || '')
         })),
         inventory: arr('inventory').map(i => ({
           ...i,
@@ -1193,8 +1250,121 @@ function jsonResponse(obj) {
           date: normalizeDateStr(e.date, TODAY),
           category: String(e.category || '기타지출'),
           name: String(e.name || '')
-        }))
+        })),
+        promotions: arr('promotions').map(pr => ({
+          ...pr,
+          name: String(pr.name || ''),
+          targetType: ['program', 'product', 'all'].includes(pr.targetType) ? pr.targetType : 'program',
+          targetId: String(pr.targetId || ''),
+          targetName: String(pr.targetName || ''),
+          discountType: pr.discountType === 'fixed' ? 'fixed' : 'percent',
+          discountValue: Number(pr.discountValue) || 0,
+          startDate: normalizeDateStr(pr.startDate, TODAY),
+          endDate: normalizeDateStr(pr.endDate, TODAY),
+          active: pr.active === false || pr.active === 'false' ? false : true,
+          note: String(pr.note || '')
+        })),
+        therapists: arr('therapists').length > 0
+          ? arr('therapists').map(th => ({
+              ...th,
+              name: String(th.name || ''),
+              role: String(th.role || '관리사'),
+              commissionRate: Number(th.commissionRate) || 0,
+              active: th.active === false || th.active === 'false' ? false : true,
+              note: String(th.note || '')
+            }))
+          : [{ id: 'th_1', name: '원장님', role: '원장', commissionRate: 0, active: true, note: '기본 담당자' }]
       };
+    }
+
+    /** 프로그램의 자유 회차/샷 패키지 목록 통합 반환 (기존 3·5·10회 데이터 호환) */
+    function getProgramPackages(p) {
+      if (!p) return [];
+      const unitSuffix = p.unitType === 'shot' ? '샷' : '회';
+      const list = [];
+      const seenLabels = new Set();
+      if (Array.isArray(p.customPrices)) {
+        p.customPrices.forEach(cp => {
+          const label = String(cp.label || (cp.count ? `${cp.count}${unitSuffix}` : '')).trim();
+          const numMatch = label.match(/(\d+)/);
+          const count = Number(cp.count) || (numMatch ? Number(numMatch[1]) : 0);
+          const price = Number(cp.price) || 0;
+          if (label) {
+            seenLabels.add(label);
+            list.push({ label, count, price });
+          }
+        });
+      }
+      // 기존 레거시 price3/5/10 호환
+      if (list.length === 0) {
+        [
+          { count: 3, price: Number(p.price3) || 0 },
+          { count: 5, price: Number(p.price5) || 0 },
+          { count: 10, price: Number(p.price10) || 0 }
+        ].forEach(tier => {
+          if (tier.price > 0) {
+            const label = `${tier.count}${unitSuffix}`;
+            if (!seenLabels.has(label)) {
+              list.push({ label, count: tier.count, price: tier.price });
+            }
+          }
+        });
+      }
+      return list;
+    }
+
+    /** 특정 날짜 기준 적용 가능한 최적 프로모션 조회 */
+    function getActivePromotion(targetType, targetId = '', refDate = TODAY) {
+      const checkDate = normalizeDateStr(refDate, TODAY);
+      const promos = (state.promotions || []).filter(pr => {
+        if (pr.active === false) return false;
+        if (pr.startDate && checkDate < pr.startDate) return false;
+        if (pr.endDate && checkDate > pr.endDate) return false;
+        if (pr.targetType === 'all') return true;
+        if (pr.targetType !== targetType) return false;
+        if (!pr.targetId) return true;
+        return Boolean(targetId && pr.targetId === targetId);
+      });
+      if (promos.length === 0) return null;
+
+      // 특정 품목/프로그램 지정 우선, 동순위면 할인값 큰 것 우선
+      promos.sort((a, b) => {
+        const specA = a.targetId ? 2 : (a.targetType === targetType ? 1 : 0);
+        const specB = b.targetId ? 2 : (b.targetType === targetType ? 1 : 0);
+        if (specB !== specA) return specB - specA;
+        return (Number(b.discountValue) || 0) - (Number(a.discountValue) || 0);
+      });
+      return promos[0];
+    }
+
+    function calcPromotedPrice(origPrice, promo) {
+      const base = Math.max(0, Number(origPrice) || 0);
+      if (!promo || base <= 0) {
+        return { finalPrice: base, effectiveDiscountRate: 0, discountAmount: 0, promo: null };
+      }
+      let finalPrice = base;
+      let effectiveDiscountRate = 0;
+      if (promo.discountType === 'fixed') {
+        const discAmt = Math.min(base, Math.max(0, Number(promo.discountValue) || 0));
+        finalPrice = Math.max(0, base - discAmt);
+        effectiveDiscountRate = base > 0 ? Math.round((discAmt / base) * 100) : 0;
+      } else {
+        effectiveDiscountRate = Math.min(100, Math.max(0, Number(promo.discountValue) || 0));
+        finalPrice = Math.round(base * (1 - effectiveDiscountRate / 100));
+      }
+      return {
+        finalPrice,
+        effectiveDiscountRate,
+        discountAmount: Math.max(0, base - finalPrice),
+        promo
+      };
+    }
+
+    function formatPromotionDiscountText(promo) {
+      if (!promo) return '';
+      return promo.discountType === 'fixed'
+        ? `${formatCurrency(promo.discountValue)} 할인`
+        : `${promo.discountValue}% 할인`;
     }
 
     function loadState() {
@@ -1299,7 +1469,7 @@ function jsonResponse(obj) {
           const json = await res.json();
           if (json.status === 'ok' && json.data) {
             // Merge safely
-            ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses'].forEach(k => {
+            ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses', 'promotions', 'therapists'].forEach(k => {
               if (Array.isArray(json.data[k])) state[k] = json.data[k];
             });
             state = normalizeState(state);
@@ -1506,7 +1676,7 @@ function jsonResponse(obj) {
         else if (r.paymentMethod === '현금' || r.paymentMethod === '계좌이체') cashSum += r.amount;
         else otherSum += r.amount;
       });
-      const ticketCnt = state.charts.filter(c => c.date === TODAY && (c.paymentMethod === '티켓차감' || c.paymentMethod === '정액권차감')).length;
+      const ticketCnt = state.charts.filter(c => c.date === TODAY && (c.paymentMethod === '티켓차감' || c.paymentMethod === '샷차감' || c.paymentMethod === '정액권차감')).length;
 
       document.getElementById('kpiTodaySales').textContent = formatCurrency(totalTodaySales);
       document.getElementById('kpiTodaySalesBreakdown').textContent =
@@ -1542,6 +1712,7 @@ function jsonResponse(obj) {
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
                     <span class="text-xs px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
+                    ${a.therapist ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">담당 ${a.therapist}</span>` : ''}
                     ${cust ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-cream-200 text-wood-700">${cust.skinType}</span>` : ''}
                   </div>
                   <p class="text-xs font-medium text-wood-700">${a.programName}${a.requestNote ? ` · <span class="text-wood-500 font-normal">${a.requestNote}</span>` : ''}</p>
@@ -1588,6 +1759,7 @@ function jsonResponse(obj) {
       renderUpcomingAppointments();
       renderDashboardCharts();
       renderSourceAndReferralStats();
+      renderBirthdayAlerts();
       renderRetentionAlerts();
       renderMonthlyPnL();
     }
@@ -1638,6 +1810,7 @@ function jsonResponse(obj) {
                   <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${diffDays === 1 ? 'bg-amber-100 text-amber-800' : 'bg-cream-200 text-wood-700'}">${dDayLabel}</span>
                   <span class="font-bold text-wood-900 text-sm">${a.customerName}</span>
                   <span class="text-[11px] px-2 py-0.5 rounded-full border ${getStatusBadgeClass(a.status)} font-medium">${a.status}</span>
+                  ${a.therapist ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">${a.therapist}</span>` : ''}
                 </div>
                 <p class="text-xs font-medium text-wood-700 truncate">${a.programName} (${a.duration}분)${a.requestNote ? ` · <span class="text-wood-500 font-normal">${a.requestNote}</span>` : ''}</p>
                 ${hasAllergy ? `<p class="text-[11px] text-rose-700 truncate">⚠ ${cust.allergies}</p>` : ''}
@@ -1662,7 +1835,7 @@ function jsonResponse(obj) {
       // 1) 관리 결제 (charts)
       (state.charts || []).forEach(c => {
         if (!c.date || c.date < startDate || c.date > endDate) return;
-        if (c.paymentMethod === '서비스(무료)') return;
+        if (c.paymentMethod === '서비스(무료)' || c.paymentMethod === '티켓차감' || c.paymentMethod === '샷차감') return;
         if (!INCLUDE_VOUCHER_DEDUCTION && c.paymentMethod === '정액권차감') return;
         const amt = Number(c.amount) || 0;
         if (amt <= 0) return;
@@ -1691,7 +1864,7 @@ function jsonResponse(obj) {
           customerName: cust ? cust.name : '미등록 고객',
           phone: cust ? cust.phone : '',
           itemName: t.name,
-          paymentMethod: t.type === 'count' ? '횟수권 결제' : '정액권 결제',
+          paymentMethod: t.type === 'shot' ? '샷권 결제' : (t.type === 'count' ? '횟수권 결제' : '정액권 결제'),
           amount: paid,
           note: t.type === 'count'
             ? `총 ${t.totalCount}회${Number(t.serviceCount) > 0 ? `(서비스 ${t.serviceCount}회)` : ''}`
@@ -2023,6 +2196,8 @@ function jsonResponse(obj) {
         category: '기타',
         name: cleanName,
         duration: Number(duration) || 60,
+        unitType: 'count',
+        defaultShots: 0,
         priceSingle: Number(priceSingle) || 0,
         price3: 0,
         price5: 0,
@@ -2205,6 +2380,64 @@ function jsonResponse(obj) {
     }
 
 
+    function renderBirthdayAlerts() {
+      const container = document.getElementById('birthdayAlertContainer');
+      const badge = document.getElementById('birthdayAlertCountBadge');
+      if (!container) return;
+
+      const todayObj = new Date(`${TODAY}T00:00:00`);
+      const curMonth = todayObj.getMonth() + 1;
+      const curDay = todayObj.getDate();
+
+      const bdayList = (state.customers || [])
+        .filter(c => {
+          if (!c.birthDate) return false;
+          const parts = String(c.birthDate).split('-');
+          return parts.length === 3 && Number(parts[1]) === curMonth;
+        })
+        .map(c => {
+          const day = Number(String(c.birthDate).split('-')[2]) || 1;
+          const diff = day - curDay;
+          return { ...c, bdayDay: day, diffDays: diff };
+        })
+        .sort((a, b) => {
+          // 오늘/다가오는 생일 우선, 지난 생일은 뒤로
+          const rankA = a.diffDays >= 0 ? a.diffDays : 100 + Math.abs(a.diffDays);
+          const rankB = b.diffDays >= 0 ? b.diffDays : 100 + Math.abs(b.diffDays);
+          return rankA - rankB;
+        });
+
+      if (badge) badge.textContent = `${curMonth}월 생일 ${bdayList.length}명`;
+
+      if (bdayList.length === 0) {
+        container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">${curMonth}월 생일로 등록된 고객이 없습니다. (회원 정보에 생년월일을 입력하면 자동 표시됩니다.)</div>`;
+        return;
+      }
+
+      container.innerHTML = bdayList.map(c => {
+        const dayBadge = c.diffDays === 0
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">🎉 오늘 생일!</span>`
+          : c.diffDays > 0
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">D-${c.diffDays} (${curMonth}/${c.bdayDay})</span>`
+            : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream-200 text-wood-600">${curMonth}/${c.bdayDay} (지남)</span>`;
+        return `
+          <div onclick="navigate('customers', '${c.id}')" class="cursor-pointer p-3.5 rounded-xl border ${c.diffDays === 0 ? 'bg-rose-50/70 border-rose-200' : 'bg-cream-50 border-cream-200'} hover:border-wood-400 transition flex items-center justify-between gap-2.5">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="font-bold text-wood-900 text-sm">${c.name}</span>
+                ${dayBadge}
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-white border border-cream-300 text-wood-600 font-semibold">${c.grade || '일반'}</span>
+              </div>
+              <p class="text-xs text-wood-500">${c.phone || '-'} · 생년월일 ${c.birthDate}</p>
+            </div>
+            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openMessageTemplateModal(null, '${c.id}', 'birthday')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition">축하 문자</button>
+              <button type="button" onclick="openServiceGrantModal('${c.id}', '${curMonth}월 생일 축하 특별 서비스')" class="px-2.5 py-1.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition">서비스 지급</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
     function renderRetentionAlerts() {
       const alerts = [];
       const todayMs = new Date(TODAY).getTime();
@@ -2221,6 +2454,17 @@ function jsonResponse(obj) {
               badge: '관리권 잔여 1회',
               badgeClass: 'bg-rose-100 text-rose-700',
               detail: `${t.name} 소진 임박 — 재등록 안내 권장`,
+              tplType: 'ticket',
+              priority: 1
+            });
+          } else if (t.type === 'shot' && Number(t.remainingCount) > 0 && Number(t.remainingCount) <= Math.max(100, Math.round((Number(t.totalCount) || 0) * 0.15))) {
+            alerts.push({
+              customerId: c.id,
+              name: c.name,
+              phone: c.phone,
+              badge: `샷권 잔여 ${Number(t.remainingCount).toLocaleString()}샷`,
+              badgeClass: 'bg-rose-100 text-rose-700',
+              detail: `${t.name} 샷 소진 임박 — 재충전 안내 권장`,
               tplType: 'ticket',
               priority: 1
             });
@@ -2356,6 +2600,66 @@ function jsonResponse(obj) {
 
       const noteEl = document.getElementById('pnlAutoStockNote');
       if (noteEl) noteEl.textContent = stockInLogs.length > 0 ? `재고 입고 자동 반영 ${stockInLogs.length}건 포함` : '';
+
+      // 4. Monthly Therapist Performance Stats (시술 건수 · 매출 · 예상 인센티브)
+      const therapistStatsEl = document.getElementById('pnlTherapistStats');
+      if (therapistStatsEl) {
+        const monthCharts = (state.charts || []).filter(c => c.date && c.date.startsWith(ym));
+        const thMap = {};
+        (state.therapists || []).filter(t => t.active !== false).forEach(t => {
+          thMap[t.name] = {
+            name: t.name,
+            role: t.role || '관리사',
+            rate: Number(t.commissionRate) || 0,
+            totalSessions: 0,
+            deductSessions: 0,
+            revenue: 0
+          };
+        });
+        monthCharts.forEach(c => {
+          const tName = (c.therapist || '').trim() || '미지정';
+          if (!thMap[tName]) {
+            const matched = (state.therapists || []).find(t => t.name === tName);
+            thMap[tName] = {
+              name: tName,
+              role: matched ? (matched.role || '관리사') : '',
+              rate: matched ? (Number(matched.commissionRate) || 0) : 0,
+              totalSessions: 0,
+              deductSessions: 0,
+              revenue: 0
+            };
+          }
+          thMap[tName].totalSessions += 1;
+          if (c.paymentMethod === '티켓차감' || c.paymentMethod === '샷차감') {
+            thMap[tName].deductSessions += 1;
+          } else if (c.paymentMethod !== '서비스(무료)') {
+            thMap[tName].revenue += Number(c.amount) || 0;
+          }
+        });
+        const rankedTh = Object.values(thMap).sort((a, b) => b.revenue - a.revenue || b.totalSessions - a.totalSessions);
+        if (rankedTh.length === 0) {
+          therapistStatsEl.innerHTML = `<p class="col-span-full py-4 text-center text-wood-400 bg-cream-50 rounded-xl">선택 월의 관리사 시술 기록이 없습니다.</p>`;
+        } else {
+          therapistStatsEl.innerHTML = rankedTh.map(th => {
+            const incentive = th.rate > 0 ? Math.round(th.revenue * (th.rate / 100)) : 0;
+            return `
+              <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="font-bold text-wood-900 truncate">${th.name}</span>
+                    ${th.role ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-cream-300 text-wood-600">${th.role}</span>` : ''}
+                  </div>
+                  <span class="font-bold text-indigo-700 shrink-0">시술 ${th.totalSessions}건</span>
+                </div>
+                <div class="flex items-center justify-between text-[11px] text-wood-600">
+                  <span>시술 매출 ${formatCurrency(th.revenue)}</span>
+                  ${th.deductSessions > 0 ? `<span class="text-wood-400">차감 ${th.deductSessions}건</span>` : ''}
+                </div>
+                ${th.rate > 0 ? `<div class="text-[11px] font-semibold text-sage-700">예상 인센티브 (${th.rate}%): ${formatCurrency(incentive)}</div>` : ''}
+              </div>`;
+          }).join('');
+        }
+      }
 
       const listEl = document.getElementById('pnlExpenseList');
       if (listEl) {
@@ -2638,6 +2942,19 @@ function jsonResponse(obj) {
       `);
     }
 
+    function getTherapistSelectOptions(selectedName = '') {
+      const activeList = (state.therapists || []).filter(t => t.active !== false);
+      const names = activeList.map(t => t.name);
+      if (selectedName && !names.includes(selectedName)) names.unshift(selectedName);
+      const defaultPick = selectedName || (activeList[0]?.name || '');
+      return `<option value="">미지정</option>` + names.map(name => {
+        const th = (state.therapists || []).find(t => t.name === name);
+        const label = th && th.role ? `${name} (${th.role})` : name;
+        const safeVal = String(name).replace(/"/g, '&quot;');
+        return `<option value="${safeVal}" ${defaultPick === name ? 'selected' : ''}>${label}</option>`;
+      }).join('');
+    }
+
     function openAppointmentModal(defaultDate = null, editId = null, defaultTime = '11:00') {
       const a = editId ? state.appointments.find(x => x.id === editId) : null;
       const dateVal = a ? a.date : (defaultDate || TODAY);
@@ -2666,14 +2983,20 @@ function jsonResponse(obj) {
             <div id="aptCustomerDropdown" class="searchable-dropdown hidden absolute z-40 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">연락처</label>
               <input id="aptCustomerPhone" value="${a ? (a.customerPhone || '') : ''}" placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">담당 관리사</label>
+              <select id="aptTherapist" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                ${getTherapistSelectOptions(a ? (a.therapist || '') : '')}
+              </select>
+            </div>
+            <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">예약 상태</label>
-              <select id="aptStatus" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+              <select id="aptStatus" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
                 ${['예약대기', '예약확정', '관리완료', '취소', '노쇼'].map(s => `<option value="${s}" ${(a ? a.status : '예약확정') === s ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </div>
@@ -2831,6 +3154,7 @@ function jsonResponse(obj) {
         duration: Number(document.getElementById('aptDuration').value) || 60,
         programId,
         programName: prog ? prog.name : (programSearchText || '맞춤 관리'),
+        therapist: document.getElementById('aptTherapist')?.value || '',
         status: document.getElementById('aptStatus').value,
         requestNote: document.getElementById('aptNote').value.trim()
       };
@@ -2868,10 +3192,16 @@ function jsonResponse(obj) {
       const prog = state.programs.find(p => p.id === a.programId);
       const activeTickets = state.tickets.filter(t =>
         t.customerId === a.customerId && t.status === 'active' &&
-        ((t.type === 'count' && t.remainingCount > 0) || (t.type === 'amount' && t.remainingAmount > 0))
+        (((t.type === 'count' || t.type === 'shot') && t.remainingCount > 0) || (t.type === 'amount' && t.remainingAmount > 0))
       );
       const linkedInv = prog && prog.linkedInventoryId ? state.inventory.find(i => i.id === prog.linkedInventoryId) : null;
       const defaultPrice = prog ? prog.priceSingle : 80000;
+      const defaultShots = prog && prog.unitType === 'shot' ? (Number(prog.defaultShots) || 100) : 100;
+      const hasShotTicket = activeTickets.some(t => t.type === 'shot');
+      const hasCountTicket = activeTickets.some(t => t.type === 'count');
+      const hasAmountTicket = activeTickets.some(t => t.type === 'amount');
+      const preferShot = prog && prog.unitType === 'shot' && hasShotTicket;
+      const activePromo = getActivePromotion('program', prog ? prog.id : '', a.date || TODAY);
 
       openModal(`
         <form onsubmit="processCompleteAppointment(event, '${a.id}')" class="p-6 space-y-4">
@@ -2883,9 +3213,10 @@ function jsonResponse(obj) {
           <!-- Payment & Ticket Deduction -->
           <div class="bg-cream-50 p-4 rounded-xl border border-cream-200 space-y-3">
             <label class="block text-xs font-bold text-wood-800">1. 결제 방식 / 관리권 차감 / 할인 적용</label>
-            <select id="compPayMethod" onchange="onCompPayMethodChange(${defaultPrice})" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-medium outline-none">
-              ${activeTickets.some(t => t.type === 'count') ? `<option value="티켓차감">보유 횟수권 1회 차감</option>` : ''}
-              ${activeTickets.some(t => t.type === 'amount') ? `<option value="정액권차감">보유 정액권 금액 차감</option>` : ''}
+            <select id="compPayMethod" onchange="onCompPayMethodChange(${defaultPrice}, '${prog ? prog.id : ''}', '${a.date || TODAY}')" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-medium outline-none">
+              ${hasShotTicket ? `<option value="샷차감" ${preferShot ? 'selected' : ''}>보유 샷권 샷 차감</option>` : ''}
+              ${hasCountTicket ? `<option value="티켓차감" ${!preferShot ? 'selected' : ''}>보유 횟수권 1회 차감</option>` : ''}
+              ${hasAmountTicket ? `<option value="정액권차감">보유 정액권 금액 차감</option>` : ''}
               <option value="카드">단건 결제 — 카드</option>
               <option value="현금">단건 결제 — 현금</option>
               <option value="계좌이체">단건 결제 — 계좌이체</option>
@@ -2897,11 +3228,23 @@ function jsonResponse(obj) {
                 <label class="block text-xs font-semibold text-wood-600 mb-1">차감할 관리권 선택</label>
                 <select id="compTicketId" class="w-full px-3.5 py-2 rounded-xl bg-white border border-cream-300 text-xs outline-none">
                   ${activeTickets.map(t => `<option value="${t.id}" data-type="${t.type}">
-                    ${t.name} (${t.type === 'count' ? `잔여 ${t.remainingCount}/${t.totalCount}회` : `잔여 ${formatCurrency(t.remainingAmount)}`})
+                    ${t.name} (${t.type === 'shot' ? `잔여 ${Number(t.remainingCount).toLocaleString()}/${Number(t.totalCount).toLocaleString()}샷` : t.type === 'count' ? `잔여 ${t.remainingCount}/${t.totalCount}회` : `잔여 ${formatCurrency(t.remainingAmount)}`})
                   </option>`).join('')}
                 </select>
               </div>
             ` : ''}
+
+            <div id="compShotDeductWrap" class="hidden p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+              <label class="block text-xs font-bold text-indigo-800">차감할 샷수 (샷)</label>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="compDeductShots" type="number" min="1" value="${defaultShots}" class="w-32 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-sm font-bold text-indigo-900 outline-none" />
+                ${[50, 100, 200, 300, 500].map(n => `<button type="button" onclick="document.getElementById('compDeductShots').value=${n}" class="px-2 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 text-[11px] font-semibold text-indigo-700">${n}샷</button>`).join('')}
+              </div>
+            </div>
+
+            <div id="compPromoBanner" class="${activePromo ? '' : 'hidden'} px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold">
+              ${activePromo ? `🎉 진행 중인 프로모션: ${activePromo.name} (${formatPromotionDiscountText(activePromo)} · ${activePromo.startDate}~${activePromo.endDate})` : ''}
+            </div>
 
             <div id="compAmountWrap" class="grid grid-cols-3 gap-2.5">
               <div>
@@ -2914,14 +3257,22 @@ function jsonResponse(obj) {
               </div>
               <div>
                 <label class="block text-xs font-semibold text-wood-600 mb-1">최종 금액 (원)</label>
-                <input id="compAmount" type="number" value="${activeTickets.some(t => t.type === 'count') ? 0 : defaultPrice}" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
+                <input id="compAmount" type="number" value="${(hasCountTicket || hasShotTicket) ? 0 : defaultPrice}" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
               </div>
             </div>
           </div>
 
           <!-- Digital Chart Record -->
           <div class="space-y-3">
-            <label class="block text-xs font-bold text-wood-800">2. 디지털 관리 차트 기록</label>
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-bold text-wood-800">2. 디지털 관리 차트 기록</label>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-wood-600">담당 관리사:</span>
+                <select id="compTherapist" class="px-2.5 py-1 rounded-lg bg-cream-50 border border-cream-300 text-xs font-semibold outline-none">
+                  ${getTherapistSelectOptions(a.therapist || '')}
+                </select>
+              </div>
+            </div>
             <div>
               <label class="block text-xs font-semibold text-wood-600 mb-1">당일 피부 컨디션</label>
               <input id="compSkinCondition" placeholder="예: 양 볼 건조감 완화, 홍조 진정됨" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
@@ -2963,6 +3314,7 @@ function jsonResponse(obj) {
                 </div>
               </div>
               <input id="compBeforeAfter" placeholder="비포/애프터 변화 메모 (예: 이전 회차 대비 볼 홍조 완화, 광채 증가)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+              ${renderPhotoUploadFields('comp', '', '')}
             </div>
           </div>
 
@@ -2980,20 +3332,21 @@ function jsonResponse(obj) {
           </div>
         </form>
       `);
-      onCompPayMethodChange(defaultPrice);
+      onCompPayMethodChange(defaultPrice, prog ? prog.id : '', a.date || TODAY);
     }
 
-    function onCompPayMethodChange(defaultPrice) {
+    function onCompPayMethodChange(defaultPrice, progId = '', refDate = TODAY) {
       const method = document.getElementById('compPayMethod').value;
       const ticketWrap = document.getElementById('compTicketSelectWrap');
+      const shotWrap = document.getElementById('compShotDeductWrap');
       const amtInput = document.getElementById('compAmount');
       const origInput = document.getElementById('compOriginalPrice');
       const discInput = document.getElementById('compDiscountRate');
       if (ticketWrap) {
-        ticketWrap.classList.toggle('hidden', method !== '티켓차감' && method !== '정액권차감');
+        ticketWrap.classList.toggle('hidden', method !== '티켓차감' && method !== '샷차감' && method !== '정액권차감');
         const sel = document.getElementById('compTicketId');
         if (sel) {
-          const targetType = method === '티켓차감' ? 'count' : (method === '정액권차감' ? 'amount' : '');
+          const targetType = method === '티켓차감' ? 'count' : (method === '샷차감' ? 'shot' : (method === '정액권차감' ? 'amount' : ''));
           Array.from(sel.options).forEach(opt => {
             opt.hidden = targetType ? opt.dataset.type !== targetType : false;
           });
@@ -3001,18 +3354,28 @@ function jsonResponse(obj) {
           if (firstValid) sel.value = firstValid.value;
         }
       }
-      if (method === '티켓차감' || method === '서비스(무료)') {
+      if (shotWrap) shotWrap.classList.toggle('hidden', method !== '샷차감');
+
+      if (method === '티켓차감' || method === '샷차감' || method === '서비스(무료)') {
         amtInput.value = 0;
         if (discInput) discInput.value = method === '서비스(무료)' ? 100 : 0;
       } else {
         if (origInput && !origInput.value) origInput.value = defaultPrice;
-        recalcCompAmount();
+        const promo = getActivePromotion('program', progId, refDate);
+        if (promo) {
+          const calc = calcPromotedPrice(Number(origInput?.value) || defaultPrice, promo);
+          if (discInput) discInput.value = calc.effectiveDiscountRate;
+          if (amtInput) amtInput.value = calc.finalPrice;
+        } else {
+          if (discInput && Number(discInput.value) === 100) discInput.value = 0;
+          recalcCompAmount();
+        }
       }
     }
 
     function recalcCompAmount() {
       const method = document.getElementById('compPayMethod')?.value;
-      if (method === '티켓차감' || method === '서비스(무료)') return;
+      if (method === '티켓차감' || method === '샷차감' || method === '서비스(무료)') return;
       const orig = Number(document.getElementById('compOriginalPrice')?.value) || 0;
       const disc = Math.min(100, Math.max(0, Number(document.getElementById('compDiscountRate')?.value) || 0));
       document.getElementById('compAmount').value = Math.round(orig * (1 - disc / 100));
@@ -3028,13 +3391,17 @@ function jsonResponse(obj) {
       const discountRate = Number(document.getElementById('compDiscountRate')?.value) || 0;
       const amount = Number(document.getElementById('compAmount').value) || 0;
       const ticketId = document.getElementById('compTicketId')?.value || '';
+      const deductShots = payMethod === '샷차감' ? Math.max(1, Number(document.getElementById('compDeductShots')?.value) || 100) : 0;
 
-      // 1. Deduct Ticket or Amount Voucher if selected
-      if ((payMethod === '티켓차감' || payMethod === '정액권차감') && ticketId) {
+      // 1. Deduct Ticket, Shot Ticket, or Amount Voucher if selected
+      if ((payMethod === '티켓차감' || payMethod === '샷차감' || payMethod === '정액권차감') && ticketId) {
         const t = state.tickets.find(x => x.id === ticketId);
         if (t) {
           if (t.type === 'count' && t.remainingCount > 0) {
             t.remainingCount -= 1;
+            if (t.remainingCount <= 0) t.status = 'used';
+          } else if (t.type === 'shot' && t.remainingCount > 0) {
+            t.remainingCount = Math.max(0, Number(t.remainingCount) - deductShots);
             if (t.remainingCount <= 0) t.status = 'used';
           } else if (t.type === 'amount') {
             t.remainingAmount = Math.max(0, t.remainingAmount - amount);
@@ -3045,8 +3412,11 @@ function jsonResponse(obj) {
 
       // 2. Update Appointment Status
       a.status = '관리완료';
+      const therapistVal = document.getElementById('compTherapist')?.value || a.therapist || '';
+      if (therapistVal) a.therapist = therapistVal;
 
       const nextVisitDate = document.getElementById('compNextVisit').value;
+      const skinInputVal = document.getElementById('compSkinCondition').value.trim() || '특이사항 없음';
 
       // 3. Add to Customer Digital Chart History
       state.charts.unshift({
@@ -3056,19 +3426,23 @@ function jsonResponse(obj) {
         date: a.date,
         programId: a.programId,
         programName: a.programName,
+        therapist: therapistVal,
         paymentMethod: payMethod,
         originalPrice,
         discountRate,
-        amount: (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : amount,
-        skinCondition: document.getElementById('compSkinCondition').value.trim() || '특이사항 없음',
+        amount: (payMethod === '티켓차감' || payMethod === '샷차감' || payMethod === '서비스(무료)') ? 0 : amount,
+        skinCondition: deductShots > 0 ? `${skinInputVal} [${deductShots}샷 차감]` : skinInputVal,
         productsUsed: document.getElementById('compProducts').value.trim() || '-',
         homecareGuide: document.getElementById('compHomecare').value.trim() || '-',
         nextVisitDate,
-        ticketIdUsed: (payMethod === '티켓차감' || payMethod === '정액권차감') ? ticketId : '',
+        ticketIdUsed: (payMethod === '티켓차감' || payMethod === '샷차감' || payMethod === '정액권차감') ? ticketId : '',
+        shotsDeducted: deductShots,
         scoreMoisture: Number(document.getElementById('compScoreMoisture')?.value) || 5,
         scoreRedness: Number(document.getElementById('compScoreRedness')?.value) || 5,
         scoreTrouble: Number(document.getElementById('compScoreTrouble')?.value) || 5,
-        beforeAfterMemo: document.getElementById('compBeforeAfter')?.value.trim() || ''
+        beforeAfterMemo: document.getElementById('compBeforeAfter')?.value.trim() || '',
+        beforePhoto: document.getElementById('compBeforePhotoVal')?.value.trim() || '',
+        afterPhoto: document.getElementById('compAfterPhotoVal')?.value.trim() || ''
       });
 
       // 3-B. Auto-register pending appointment for recommended next visit date
@@ -3313,7 +3687,7 @@ function jsonResponse(obj) {
         avgCycleText = `평균 ${Math.max(1, Math.round(diffDays / (custCharts.length - 1)))}일 주기`;
       }
       const chartPaidSum = custCharts
-        .filter(ch => ch.paymentMethod !== '티켓차감' && ch.paymentMethod !== '정액권차감' && ch.paymentMethod !== '서비스(무료)')
+        .filter(ch => ch.paymentMethod !== '티켓차감' && ch.paymentMethod !== '샷차감' && ch.paymentMethod !== '정액권차감' && ch.paymentMethod !== '서비스(무료)')
         .reduce((s, ch) => s + (Number(ch.amount) || 0), 0);
       const ticketPaidSum = custTickets.reduce((s, t) => s + (Number(t.paidAmount !== undefined ? t.paidAmount : t.totalAmount) || 0), 0);
       const productPaidSum = custProductSales
@@ -3322,6 +3696,7 @@ function jsonResponse(obj) {
       const totalSpent = chartPaidSum + ticketPaidSum + productPaidSum;
 
       const activeCountSum = custTickets.filter(t => t.type === 'count' && t.status === 'active').reduce((s, t) => s + (Number(t.remainingCount) || 0), 0);
+      const activeShotSum = custTickets.filter(t => t.type === 'shot' && t.status === 'active').reduce((s, t) => s + (Number(t.remainingCount) || 0), 0);
       const activeAmountSum = custTickets.filter(t => t.type === 'amount' && t.status === 'active').reduce((s, t) => s + (Number(t.remainingAmount) || 0), 0);
       const referredList = state.customers.filter(x => x.referrerId === c.id);
       const recentPrograms = [...new Set(custCharts.slice(0, 3).map(ch => ch.programName))].join(', ') || '이력 없음';
@@ -3360,8 +3735,8 @@ function jsonResponse(obj) {
               <span class="text-[11px] text-wood-500 block mt-0.5 truncate">관리 ${formatCurrency(chartPaidSum + ticketPaidSum)} · 제품 ${formatCurrency(productPaidSum)}</span>
             </div>
             <div class="p-3.5 rounded-xl bg-sage-50/70 border border-sage-100">
-              <span class="text-[11px] text-sage-700 block">보유 관리권 / 정액권</span>
-              <span class="text-base font-bold text-sage-700 mt-0.5 block">잔여 ${activeCountSum}회</span>
+              <span class="text-[11px] text-sage-700 block">보유 관리권 / 샷권 / 정액권</span>
+              <span class="text-base font-bold text-sage-700 mt-0.5 block">잔여 ${activeCountSum}회${activeShotSum > 0 ? ` · ${activeShotSum.toLocaleString()}샷` : ''}</span>
               <span class="text-[11px] text-sage-700 block mt-0.5">정액 잔액 ${formatCurrency(activeAmountSum)}</span>
             </div>
             <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200">
@@ -3386,9 +3761,9 @@ function jsonResponse(obj) {
         <!-- Tickets / Vouchers Card -->
         <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h4 class="text-base font-bold text-wood-900">보유 관리권 (횟수권 · 정액권)</h4>
+            <h4 class="text-base font-bold text-wood-900">보유 관리권 (횟수권 · 샷권 · 정액권)</h4>
             <div class="flex gap-2">
-              <button onclick="openServiceGrantModal('${c.id}')" class="px-3 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-semibold">+ 서비스 횟수/보너스</button>
+              <button onclick="openServiceGrantModal('${c.id}')" class="px-3 py-2 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-semibold">+ 서비스 횟수/샷/보너스</button>
               <button onclick="openTicketModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 관리권 등록</button>
             </div>
           </div>
@@ -3396,17 +3771,22 @@ function jsonResponse(obj) {
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               ${custTickets.map(t => {
                 const isCount = t.type === 'count';
-                const pct = isCount
+                const isShot = t.type === 'shot';
+                const pct = (isCount || isShot)
                   ? Math.round((t.remainingCount / (t.totalCount || 1)) * 100)
                   : Math.round((t.remainingAmount / (t.totalAmount || 1)) * 100);
-                const isDone = t.status === 'used' || (isCount ? t.remainingCount <= 0 : t.remainingAmount <= 0);
+                const isDone = t.status === 'used' || ((isCount || isShot) ? t.remainingCount <= 0 : t.remainingAmount <= 0);
+                const badgeClass = isShot
+                  ? 'bg-indigo-100 text-indigo-800'
+                  : (isCount ? 'bg-wood-200 text-wood-800' : 'bg-amber-100 text-amber-800');
+                const badgeLabel = isShot ? '샷권' : (isCount ? '횟수권' : '정액권');
                 return `
                   <div class="p-4 rounded-xl border ${isDone ? 'bg-stone-50 border-stone-200 opacity-70' : 'bg-cream-50 border-cream-300'} space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                       <div>
                         <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${isCount ? 'bg-wood-200 text-wood-800' : 'bg-amber-100 text-amber-800'}">${isCount ? '횟수권' : '정액권'}</span>
-                          ${Number(t.serviceCount) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">서비스 +${t.serviceCount}회</span>` : ''}
+                          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${badgeLabel}</span>
+                          ${Number(t.serviceCount) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">서비스 +${Number(t.serviceCount).toLocaleString()}${isShot ? '샷' : '회'}</span>` : ''}
                           ${Number(t.bonusAmount) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">보너스 +${formatCurrency(t.bonusAmount)}</span>` : ''}
                           ${Number(t.discountRate) > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">${t.discountRate}% 할인</span>` : ''}
                         </div>
@@ -3417,16 +3797,16 @@ function jsonResponse(obj) {
                     <div class="flex items-baseline justify-between text-xs">
                       <span class="text-wood-500">잔여량</span>
                       <span class="font-bold text-wood-900 text-sm">
-                        ${isCount ? `${t.remainingCount}회 / ${t.totalCount}회` : `${formatCurrency(t.remainingAmount)} / ${formatCurrency(t.totalAmount)}`}
+                        ${isShot ? `${Number(t.remainingCount).toLocaleString()}샷 / ${Number(t.totalCount).toLocaleString()}샷` : isCount ? `${t.remainingCount}회 / ${t.totalCount}회` : `${formatCurrency(t.remainingAmount)} / ${formatCurrency(t.totalAmount)}`}
                       </span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-cream-200 overflow-hidden">
-                      <div class="h-full bg-wood-500 rounded-full" style="width:${pct}%"></div>
+                      <div class="h-full ${isShot ? 'bg-indigo-500' : 'bg-wood-500'} rounded-full" style="width:${Math.max(0, Math.min(100, pct))}%"></div>
                     </div>
                     ${!isDone ? `
                       <div class="pt-1 flex justify-end gap-2">
-                        <button onclick="quickDeductTicket('${t.id}')" class="px-3 py-1.5 rounded-lg bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold">
-                          ${isCount ? '원클릭 1회 차감' : '금액 차감'}
+                        <button onclick="quickDeductTicket('${t.id}')" class="px-3 py-1.5 rounded-lg ${isShot ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-sage-600 hover:bg-sage-700'} text-white text-xs font-semibold">
+                          ${isShot ? '샷 차감' : (isCount ? '원클릭 1회 차감' : '금액 차감')}
                         </button>
                       </div>
                     ` : `<div class="text-right text-[11px] font-semibold text-stone-500">소진 완료</div>`}
@@ -3490,11 +3870,13 @@ function jsonResponse(obj) {
                     <span class="text-[11px] font-bold text-wood-500 block mb-1">BEFORE · 최초 기록 (${first.date})</span>
                     <p class="font-semibold text-wood-800">수분 ${first.scoreMoisture || '-'}/10 · 진정 ${first.scoreRedness || '-'}/10 · 트러블 ${first.scoreTrouble || '-'}/10</p>
                     <p class="text-wood-600 mt-1">${first.beforeAfterMemo || first.skinCondition}</p>
+                    ${first.beforePhoto || first.afterPhoto ? `<img src="${resolvePhotoUrl(first.beforePhoto || first.afterPhoto)}" onclick="openCustomerBeforeAfterGallery('${c.id}')" class="mt-2 w-full h-32 object-cover rounded-lg border border-cream-300 cursor-pointer hover:opacity-90 transition" alt="최초 기록 사진" />` : ''}
                   </div>
                   <div class="p-3.5 rounded-xl bg-sage-50/70 border border-sage-100">
                     <span class="text-[11px] font-bold text-sage-700 block mb-1">AFTER · 최근 기록 (${latest.date})</span>
                     <p class="font-semibold text-sage-700">수분 ${latest.scoreMoisture || '-'}/10 · 진정 ${latest.scoreRedness || '-'}/10 · 트러블 ${latest.scoreTrouble || '-'}/10</p>
                     <p class="text-wood-700 mt-1">${latest.beforeAfterMemo || latest.skinCondition}</p>
+                    ${latest.afterPhoto || latest.beforePhoto ? `<img src="${resolvePhotoUrl(latest.afterPhoto || latest.beforePhoto)}" onclick="openCustomerBeforeAfterGallery('${c.id}')" class="mt-2 w-full h-32 object-cover rounded-lg border border-sage-200 cursor-pointer hover:opacity-90 transition" alt="최근 기록 사진" />` : ''}
                   </div>
                 </div>
               </div>
@@ -3503,9 +3885,12 @@ function jsonResponse(obj) {
         </div>
 
         <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
-          <div class="flex items-center justify-between mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h4 class="text-base font-bold text-wood-900">누적 관리 히스토리 (${custCharts.length}건)</h4>
-            <button onclick="openChartModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 관리 차트 작성</button>
+            <div class="flex items-center gap-2">
+              ${custCharts.some(ch => ch.beforePhoto || ch.afterPhoto) ? `<button onclick="openCustomerBeforeAfterGallery('${c.id}')" class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold">📸 전/후 사진 비교</button>` : ''}
+              <button onclick="openChartModal('${c.id}')" class="px-3.5 py-2 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-xs font-semibold">+ 관리 차트 작성</button>
+            </div>
           </div>
           ${custCharts.length === 0 ? `<p class="text-xs text-wood-400 py-8 text-center bg-cream-50 rounded-xl">아직 기록된 관리 차트가 없습니다.</p>` : `
             <div class="space-y-3">
@@ -3521,9 +3906,10 @@ function jsonResponse(obj) {
                 return `
                 <div class="p-4 rounded-xl bg-cream-50 border border-cream-200 space-y-2">
                   <div class="flex flex-wrap items-center justify-between gap-2 border-b border-cream-200 pb-2">
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <span class="text-xs font-bold text-wood-800 bg-white px-2.5 py-1 rounded-lg border border-cream-300">${ch.date}</span>
                       <span class="text-sm font-bold text-wood-900">${ch.programName}</span>
+                      ${ch.therapist ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">담당 ${ch.therapist}</span>` : ''}
                       ${Number(ch.discountRate) > 0 ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">${ch.discountRate}% 할인</span>` : ''}
                     </div>
                     <div class="flex items-center gap-2 text-xs">
@@ -3550,6 +3936,15 @@ function jsonResponse(obj) {
                     <div class="pt-1.5 border-t border-cream-200/70 flex flex-wrap items-center gap-2 text-[11px]">
                       ${ch.scoreMoisture ? `<span class="px-2 py-0.5 rounded-md bg-white border border-cream-300 text-wood-700 font-medium">수분 ${ch.scoreMoisture}/10 · 진정 ${ch.scoreRedness || '-'}/10 · 트러블 ${ch.scoreTrouble || '-'}/10</span>` : ''}
                       ${ch.beforeAfterMemo ? `<span class="text-sage-700 font-medium">✨ ${ch.beforeAfterMemo}</span>` : ''}
+                    </div>
+                  ` : ''}
+                  ${(ch.beforePhoto || ch.afterPhoto) ? `
+                    <div class="pt-2 border-t border-cream-200/70 flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        ${ch.beforePhoto ? `<div onclick="openBeforeAfterCompareModal('${ch.id}')" class="cursor-pointer group relative"><img src="${resolvePhotoUrl(ch.beforePhoto)}" class="w-16 h-16 object-cover rounded-lg border border-cream-300 group-hover:opacity-85" alt="Before" /><span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-black/60 text-white text-[9px] font-bold">BEFORE</span></div>` : ''}
+                        ${ch.afterPhoto ? `<div onclick="openBeforeAfterCompareModal('${ch.id}')" class="cursor-pointer group relative"><img src="${resolvePhotoUrl(ch.afterPhoto)}" class="w-16 h-16 object-cover rounded-lg border border-sage-300 group-hover:opacity-85" alt="After" /><span class="absolute bottom-0.5 left-0.5 px-1 rounded bg-sage-700/80 text-white text-[9px] font-bold">AFTER</span></div>` : ''}
+                      </div>
+                      <button type="button" onclick="openBeforeAfterCompareModal('${ch.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-semibold transition">🔍 전/후 비교 보기</button>
                     </div>
                   ` : ''}
                 </div>`;
@@ -3734,32 +4129,47 @@ function jsonResponse(obj) {
       });
     }
 
-    // Ticket Modal & Deduction
+    // Ticket Modal & Deduction (횟수권 · 샷권 · 정액권 + 프로그램 불러오기 + 프로모션 연동)
     function openTicketModal(customerId) {
+      const progOptions = (state.programs || []).map(p =>
+        `<option value="${p.id}">[${p.unitType === 'shot' ? '샷' : '횟수'}] ${p.name}</option>`
+      ).join('');
       openModal(`
         <form onsubmit="saveTicket(event, '${customerId}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
-            <h3 class="text-lg font-bold text-wood-900">관리권 (횟수권/정액권) 등록</h3>
+            <h3 class="text-lg font-bold text-wood-900">관리권 (횟수권 / 샷권 / 정액권) 등록</h3>
             <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
+          </div>
+          <div class="p-3 rounded-xl bg-cream-50 border border-cream-200 space-y-2">
+            <label class="block text-xs font-bold text-wood-700">프로그램에서 불러오기 (선택)</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select id="tktProgramSelect" onchange="onTicketProgramChange()" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none">
+                <option value="">직접 입력</option>
+                ${progOptions}
+              </select>
+              <select id="tktPackageSelect" onchange="onTicketPackageChange()" class="hidden w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none"></select>
+            </div>
+            <div id="tktPromoBanner" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-700"></div>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">유형</label>
             <select id="tktType" onchange="toggleTicketTypeFields()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
               <option value="count">횟수권 (회차 차감 + 서비스 횟수 지원)</option>
+              <option value="shot">샷권 (샷 단위 차감 + 서비스 샷 지원)</option>
               <option value="amount">정액권 (금액 차감 + 추가 적립 보너스 지원)</option>
             </select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">관리권명 *</label>
-            <input id="tktName" required placeholder="예: 수분 진정 케어 10회권 또는 정액권 50만원" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="tktName" required placeholder="예: 수분 케어 7회권 / 슈링크 1000샷권 / 정액권 50만원" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div id="tktCountWrap" class="grid grid-cols-2 gap-3">
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">기본 횟수</label>
+              <label id="tktCountLabel" class="block text-xs font-semibold text-wood-700 mb-1">기본 횟수 (자유 입력)</label>
               <input id="tktCount" type="number" value="10" min="1" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-sage-700 mb-1">서비스(보너스) 횟수</label>
+              <label id="tktServiceCountLabel" class="block text-xs font-semibold text-sage-700 mb-1">서비스(보너스) 횟수</label>
               <input id="tktServiceCount" type="number" value="0" min="0" class="w-full px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-100 text-sm font-semibold text-sage-700 outline-none" />
             </div>
           </div>
@@ -3789,7 +4199,7 @@ function jsonResponse(obj) {
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">구매일</label>
-            <input id="tktDate" type="date" value="${TODAY}" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="tktDate" type="date" value="${TODAY}" onchange="applyTicketPromotion()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
@@ -3799,10 +4209,98 @@ function jsonResponse(obj) {
       `);
     }
 
+    function onTicketProgramChange() {
+      const progId = document.getElementById('tktProgramSelect')?.value || '';
+      const pkgSel = document.getElementById('tktPackageSelect');
+      if (!progId) {
+        if (pkgSel) pkgSel.classList.add('hidden');
+        applyTicketPromotion();
+        return;
+      }
+      const p = state.programs.find(x => x.id === progId);
+      if (!p) return;
+
+      const tktTypeEl = document.getElementById('tktType');
+      if (tktTypeEl) {
+        tktTypeEl.value = p.unitType === 'shot' ? 'shot' : 'count';
+        toggleTicketTypeFields();
+      }
+
+      const pkgs = getProgramPackages(p);
+      if (pkgSel) {
+        if (pkgs.length > 0) {
+          pkgSel.innerHTML = `<option value="">패키지 선택 (${pkgs.length}개)</option>` + pkgs.map((pk, idx) =>
+            `<option value="${idx}">${pk.label} (${formatCurrency(pk.price)})</option>`
+          ).join('');
+          pkgSel.classList.remove('hidden');
+        } else {
+          pkgSel.classList.add('hidden');
+        }
+      }
+
+      const unitSuffix = p.unitType === 'shot' ? '샷' : '회';
+      const defaultCnt = p.unitType === 'shot' ? (Number(p.defaultShots) || 100) : 1;
+      document.getElementById('tktName').value = `${p.name} (${defaultCnt}${unitSuffix})`;
+      document.getElementById('tktCount').value = defaultCnt;
+      document.getElementById('tktBaseAmount').value = Number(p.priceSingle) || 0;
+      applyTicketPromotion();
+    }
+
+    function onTicketPackageChange() {
+      const progId = document.getElementById('tktProgramSelect')?.value || '';
+      const pkgIdx = document.getElementById('tktPackageSelect')?.value;
+      const p = state.programs.find(x => x.id === progId);
+      if (!p || pkgIdx === '' || pkgIdx === undefined) return;
+      const pkgs = getProgramPackages(p);
+      const pk = pkgs[Number(pkgIdx)];
+      if (!pk) return;
+
+      document.getElementById('tktName').value = `${p.name} ${pk.label}`;
+      if (pk.count > 0) document.getElementById('tktCount').value = pk.count;
+      document.getElementById('tktBaseAmount').value = Number(pk.price) || 0;
+      applyTicketPromotion();
+    }
+
+    function applyTicketPromotion() {
+      const progId = document.getElementById('tktProgramSelect')?.value || '';
+      const date = document.getElementById('tktDate')?.value || TODAY;
+      const banner = document.getElementById('tktPromoBanner');
+      const promo = progId ? getActivePromotion('program', progId, date) : null;
+      if (promo) {
+        const base = Number(document.getElementById('tktBaseAmount')?.value) || 0;
+        const calc = calcPromotedPrice(base, promo);
+        document.getElementById('tktDiscountRate').value = calc.effectiveDiscountRate;
+        document.getElementById('tktAmount').value = calc.finalPrice;
+        recalcTicketTotalUsable();
+        if (banner) {
+          banner.textContent = `🎉 프로모션 적용: ${promo.name} (${formatPromotionDiscountText(promo)} · ${promo.startDate}~${promo.endDate})`;
+          banner.classList.remove('hidden');
+        }
+      } else {
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.textContent = '';
+        }
+        recalcTicketAmounts();
+      }
+    }
+
     function toggleTicketTypeFields() {
       const type = document.getElementById('tktType').value;
-      document.getElementById('tktCountWrap').classList.toggle('hidden', type !== 'count');
+      const isUnitBased = type === 'count' || type === 'shot';
+      document.getElementById('tktCountWrap').classList.toggle('hidden', !isUnitBased);
       document.getElementById('tktBonusWrap').classList.toggle('hidden', type !== 'amount');
+      const cntLabel = document.getElementById('tktCountLabel');
+      const svcLabel = document.getElementById('tktServiceCountLabel');
+      const cntInput = document.getElementById('tktCount');
+      if (type === 'shot') {
+        if (cntLabel) cntLabel.textContent = '기본 샷수 (자유 입력)';
+        if (svcLabel) svcLabel.textContent = '서비스(보너스) 샷수';
+        if (cntInput && Number(cntInput.value) === 10) cntInput.value = 300;
+      } else if (type === 'count') {
+        if (cntLabel) cntLabel.textContent = '기본 횟수 (자유 입력)';
+        if (svcLabel) svcLabel.textContent = '서비스(보너스) 횟수';
+      }
       recalcTicketTotalUsable();
     }
 
@@ -3823,8 +4321,9 @@ function jsonResponse(obj) {
     function saveTicket(e, customerId) {
       e.preventDefault();
       const type = document.getElementById('tktType').value;
-      const baseCount = type === 'count' ? (Number(document.getElementById('tktCount').value) || 1) : 0;
-      const serviceCount = type === 'count' ? (Number(document.getElementById('tktServiceCount')?.value) || 0) : 0;
+      const isUnitBased = type === 'count' || type === 'shot';
+      const baseCount = isUnitBased ? (Number(document.getElementById('tktCount').value) || 1) : 0;
+      const serviceCount = isUnitBased ? (Number(document.getElementById('tktServiceCount')?.value) || 0) : 0;
       const totalCount = baseCount + serviceCount;
       const paidAmount = Number(document.getElementById('tktAmount').value) || 0;
       const bonusAmount = type === 'amount' ? (Number(document.getElementById('tktBonusAmount')?.value) || 0) : 0;
@@ -3854,10 +4353,10 @@ function jsonResponse(obj) {
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast('관리권이 등록되었습니다.');
+      showToast(type === 'shot' ? '샷권이 등록되었습니다.' : '관리권이 등록되었습니다.');
     }
 
-    // Service Grant Modal (Bonus sessions or amount for referrals / VIPs)
+    // Service Grant Modal (Bonus sessions, shots, or amount for referrals / VIPs)
     function openServiceGrantModal(customerId, defaultTitle = '고객 감사 서비스') {
       const cust = state.customers.find(c => c.id === customerId);
       if (!cust) return;
@@ -3865,7 +4364,7 @@ function jsonResponse(obj) {
         <form onsubmit="saveServiceGrant(event, '${customerId}')" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
             <div>
-              <h3 class="text-lg font-bold text-wood-900">서비스 횟수 / 보너스 지원</h3>
+              <h3 class="text-lg font-bold text-wood-900">서비스 횟수 / 샷 / 보너스 지원</h3>
               <p class="text-xs text-wood-500 mt-0.5">${cust.name} 고객님께 무료 서비스 혜택을 지급합니다.</p>
             </div>
             <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
@@ -3874,6 +4373,7 @@ function jsonResponse(obj) {
             <label class="block text-xs font-semibold text-wood-700 mb-1">지원 유형</label>
             <select id="svcGrantType" onchange="toggleSvcGrantType()" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
               <option value="count">서비스 횟수 지급 (무료 회차)</option>
+              <option value="shot">서비스 샷 지급 (무료 샷)</option>
               <option value="amount">서비스 정액권 지급 (보너스 금액)</option>
             </select>
           </div>
@@ -3882,8 +4382,11 @@ function jsonResponse(obj) {
             <input id="svcGrantName" value="${defaultTitle}" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
           <div id="svcGrantCountWrap">
-            <label class="block text-xs font-semibold text-sage-700 mb-1">지급할 서비스 횟수</label>
+            <label id="svcGrantCountLabel" class="block text-xs font-semibold text-sage-700 mb-1">지급할 서비스 횟수</label>
             <input id="svcGrantCount" type="number" min="1" value="1" class="w-full px-3.5 py-2.5 rounded-xl bg-sage-50 border border-sage-100 text-sm font-bold text-sage-700 outline-none" />
+            <div id="svcGrantShotPresets" class="hidden flex flex-wrap gap-1.5 mt-2">
+              ${[50, 100, 200, 300, 500].map(n => `<button type="button" onclick="document.getElementById('svcGrantCount').value=${n}" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-semibold text-indigo-700">${n}샷</button>`).join('')}
+            </div>
           </div>
           <div id="svcGrantAmountWrap" class="hidden">
             <label class="block text-xs font-semibold text-sage-700 mb-1">지급할 서비스 정액 (원)</label>
@@ -3899,15 +4402,29 @@ function jsonResponse(obj) {
 
     function toggleSvcGrantType() {
       const t = document.getElementById('svcGrantType').value;
-      document.getElementById('svcGrantCountWrap').classList.toggle('hidden', t !== 'count');
+      const isUnitBased = t === 'count' || t === 'shot';
+      document.getElementById('svcGrantCountWrap').classList.toggle('hidden', !isUnitBased);
       document.getElementById('svcGrantAmountWrap').classList.toggle('hidden', t !== 'amount');
+      const label = document.getElementById('svcGrantCountLabel');
+      const input = document.getElementById('svcGrantCount');
+      const presets = document.getElementById('svcGrantShotPresets');
+      if (t === 'shot') {
+        if (label) label.textContent = '지급할 서비스 샷수 (샷)';
+        if (input && Number(input.value) < 10) input.value = 100;
+        if (presets) presets.classList.remove('hidden');
+      } else {
+        if (label) label.textContent = '지급할 서비스 횟수';
+        if (input && Number(input.value) >= 50) input.value = 1;
+        if (presets) presets.classList.add('hidden');
+      }
     }
 
     function saveServiceGrant(e, customerId) {
       e.preventDefault();
       const type = document.getElementById('svcGrantType').value;
       const name = document.getElementById('svcGrantName').value.trim();
-      const cnt = type === 'count' ? (Number(document.getElementById('svcGrantCount').value) || 1) : 0;
+      const isUnitBased = type === 'count' || type === 'shot';
+      const cnt = isUnitBased ? (Number(document.getElementById('svcGrantCount').value) || 1) : 0;
       const amt = type === 'amount' ? (Number(document.getElementById('svcGrantAmount').value) || 0) : 0;
 
       state.tickets.unshift({
@@ -3930,7 +4447,7 @@ function jsonResponse(obj) {
       saveState();
       closeModal();
       renderAllCurrent();
-      showToast('서비스 혜택이 관리권으로 지급되었습니다!');
+      showToast(type === 'shot' ? `서비스 ${cnt.toLocaleString()}샷이 샷권으로 지급되었습니다!` : '서비스 혜택이 관리권으로 지급되었습니다!');
     }
 
     function quickDeductTicket(ticketId) {
@@ -3944,6 +4461,24 @@ function jsonResponse(obj) {
           renderCustomerDetail();
           showToast('1회 차감이 완료되었습니다.');
         });
+      } else if (t.type === 'shot') {
+        openModal(`
+          <form onsubmit="submitShotTicketDeduct(event, '${t.id}')" class="p-6 space-y-4">
+            <h3 class="text-base font-bold text-wood-900">샷권 차감</h3>
+            <p class="text-xs text-wood-500">${t.name} (현재 잔여: <strong class="text-indigo-700">${Number(t.remainingCount).toLocaleString()}샷</strong>)</p>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">차감할 샷수 (샷)</label>
+              <input id="deductShotInput" type="number" min="1" max="${t.remainingCount}" value="${Math.min(100, t.remainingCount)}" required class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm font-bold outline-none" />
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                ${[50, 100, 200, 300, 500].map(n => `<button type="button" onclick="document.getElementById('deductShotInput').value=Math.min(${t.remainingCount}, ${n})" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-xs font-semibold text-indigo-700">${n}샷</button>`).join('')}
+              </div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm">취소</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">샷 차감하기</button>
+            </div>
+          </form>
+        `);
       } else {
         openModal(`
           <form onsubmit="submitAmountTicketDeduct(event, '${t.id}')" class="p-6 space-y-4">
@@ -3959,6 +4494,20 @@ function jsonResponse(obj) {
             </div>
           </form>
         `);
+      }
+    }
+
+    function submitShotTicketDeduct(e, ticketId) {
+      e.preventDefault();
+      const t = state.tickets.find(x => x.id === ticketId);
+      const shots = Math.max(1, Number(document.getElementById('deductShotInput').value) || 0);
+      if (t) {
+        t.remainingCount = Math.max(0, Number(t.remainingCount) - shots);
+        if (t.remainingCount <= 0) t.status = 'used';
+        saveState();
+        closeModal();
+        renderCustomerDetail();
+        showToast(`${shots.toLocaleString()}샷이 차감되었습니다. (잔여 ${Number(t.remainingCount).toLocaleString()}샷)`);
       }
     }
 
@@ -3984,16 +4533,22 @@ function jsonResponse(obj) {
         t.type === 'amount' &&
         ((t.status === 'active' && t.remainingAmount > 0) || (ch && ch.ticketIdUsed === t.id))
       );
+      const activeShotTickets = state.tickets.filter(t =>
+        t.customerId === customerId &&
+        t.type === 'shot' &&
+        ((t.status === 'active' && t.remainingCount > 0) || (ch && ch.ticketIdUsed === t.id))
+      );
       const firstProg = state.programs[0] || null;
       const firstPrice = firstProg ? firstProg.priceSingle : 80000;
       const initialProgId = ch ? (ch.programId || '') : (firstProg ? firstProg.id : '');
       const initialProgName = ch ? (ch.programName || '') : (firstProg ? firstProg.name : '');
       const initialPay = ch ? (ch.paymentMethod || '카드') : '카드';
-      const payChoices = ['카드', '현금', '계좌이체', '티켓차감', '정액권차감', '서비스(무료)'];
+      const payChoices = ['카드', '현금', '계좌이체', '티켓차감', '샷차감', '정액권차감', '서비스(무료)'];
       if (initialPay && !payChoices.includes(initialPay)) payChoices.push(initialPay);
       const initialOrig = ch ? (ch.originalPrice !== undefined ? ch.originalPrice : (ch.amount || 0)) : firstPrice;
       const initialDiscount = ch ? (ch.discountRate || 0) : 0;
       const initialAmount = ch ? (ch.amount || 0) : firstPrice;
+      const initialShots = ch ? (Number(ch.shotsDeducted) || 100) : (firstProg && firstProg.unitType === 'shot' ? (Number(firstProg.defaultShots) || 100) : 100);
       const initialMoisture = ch ? (Number(ch.scoreMoisture) || 5) : 5;
       const initialRedness = ch ? (Number(ch.scoreRedness) || 5) : 5;
       const initialTrouble = ch ? (Number(ch.scoreTrouble) || 5) : 5;
@@ -4006,10 +4561,16 @@ function jsonResponse(obj) {
             <h3 class="text-lg font-bold text-wood-900">${ch ? '관리 히스토리 수정' : '디지털 관리 차트 작성'}</h3>
             <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700">&times;</button>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">방문 날짜</label>
-              <input id="chtDate" type="date" value="${ch ? (ch.date || TODAY) : TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="chtDate" type="date" value="${ch ? (ch.date || TODAY) : TODAY}" onchange="applyChtPromotion()" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">담당 관리사</label>
+              <select id="chtTherapist" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                ${getTherapistSelectOptions(ch ? (ch.therapist || '') : '')}
+              </select>
             </div>
             <div class="relative searchable-combobox">
               <label class="block text-xs font-semibold text-wood-700 mb-1">관리 프로그램 (검색)</label>
@@ -4021,6 +4582,7 @@ function jsonResponse(obj) {
               <div id="chtProgDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
             </div>
           </div>
+          <div id="chtPromoBanner" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold"></div>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">결제 방식</label>
@@ -4038,6 +4600,18 @@ function jsonResponse(obj) {
             <select id="chtTicketId" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-300 text-xs outline-none">
               ${activeAmountTickets.length ? activeAmountTickets.map(t => `<option value="${t.id}" ${ch && ch.ticketIdUsed === t.id ? 'selected' : ''}>${t.name} (잔액 ${formatCurrency(t.remainingAmount)})</option>`).join('') : `<option value="">보유 중인 정액권 없음</option>`}
             </select>
+          </div>
+          <div id="chtShotWrap" class="${initialPay === '샷차감' ? '' : 'hidden'} p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
+            <div>
+              <label class="block text-xs font-semibold text-indigo-800 mb-1">차감할 샷권 선택</label>
+              <select id="chtShotTicketId" class="w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-xs outline-none">
+                ${activeShotTickets.length ? activeShotTickets.map(t => `<option value="${t.id}" ${ch && ch.ticketIdUsed === t.id ? 'selected' : ''}>${t.name} (잔여 ${Number(t.remainingCount).toLocaleString()}샷)</option>`).join('') : `<option value="">보유 중인 샷권 없음</option>`}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-indigo-800 mb-1">차감할 샷수 (샷)</label>
+              <input id="chtDeductShots" type="number" min="1" value="${initialShots}" class="w-full px-3 py-2 rounded-xl bg-white border border-indigo-200 text-sm font-bold text-indigo-900 outline-none" />
+            </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
             <div>
@@ -4090,6 +4664,7 @@ function jsonResponse(obj) {
               </div>
             </div>
             <input id="chtBeforeAfter" value="${escAttr(ch ? (ch.beforeAfterMemo || '') : '')}" placeholder="비포/애프터 변화 메모 (상담용)" class="w-full px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+            ${renderPhotoUploadFields('cht', ch ? (ch.beforePhoto || '') : '', ch ? (ch.afterPhoto || '') : '')}
           </div>
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
@@ -4097,6 +4672,31 @@ function jsonResponse(obj) {
           </div>
         </form>
       `);
+      if (!ch) applyChtPromotion();
+    }
+
+    function applyChtPromotion() {
+      const progId = document.getElementById('chtProgId')?.value || '';
+      const date = document.getElementById('chtDate')?.value || TODAY;
+      const pay = document.getElementById('chtPay')?.value || '카드';
+      const banner = document.getElementById('chtPromoBanner');
+      if (!banner) return;
+
+      const promo = getActivePromotion('program', progId, date);
+      if (promo && pay !== '티켓차감' && pay !== '샷차감' && pay !== '서비스(무료)') {
+        const orig = Number(document.getElementById('chtOrigPrice')?.value) || 0;
+        const calc = calcPromotedPrice(orig, promo);
+        const discEl = document.getElementById('chtDiscount');
+        const amtEl = document.getElementById('chtAmount');
+        if (discEl) discEl.value = calc.effectiveDiscountRate;
+        if (amtEl) amtEl.value = calc.finalPrice;
+        banner.textContent = `🎉 프로모션 적용: ${promo.name} (${formatPromotionDiscountText(promo)} · ${promo.startDate}~${promo.endDate})`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+        banner.textContent = '';
+        if (pay !== '티켓차감' && pay !== '샷차감' && pay !== '서비스(무료)') recalcChtAmount();
+      }
     }
 
     function onChtProgChange() {
@@ -4104,24 +4704,28 @@ function jsonResponse(obj) {
       const opt = sel.options[sel.selectedIndex];
       if (opt && opt.dataset.price) {
         document.getElementById('chtOrigPrice').value = opt.dataset.price;
-        recalcChtAmount();
+        applyChtPromotion();
       }
     }
 
     function onChtPayChange() {
       const pay = document.getElementById('chtPay').value;
       document.getElementById('chtTicketWrap')?.classList.toggle('hidden', pay !== '정액권차감');
-      if (pay === '티켓차감' || pay === '서비스(무료)') {
+      document.getElementById('chtShotWrap')?.classList.toggle('hidden', pay !== '샷차감');
+      if (pay === '티켓차감' || pay === '샷차감' || pay === '서비스(무료)') {
         document.getElementById('chtAmount').value = 0;
         if (pay === '서비스(무료)') document.getElementById('chtDiscount').value = 100;
+        else document.getElementById('chtDiscount').value = 0;
+        const banner = document.getElementById('chtPromoBanner');
+        if (banner) banner.classList.add('hidden');
       } else {
-        recalcChtAmount();
+        applyChtPromotion();
       }
     }
 
     function recalcChtAmount() {
       const pay = document.getElementById('chtPay').value;
-      if (pay === '티켓차감' || pay === '서비스(무료)') return;
+      if (pay === '티켓차감' || pay === '샷차감' || pay === '서비스(무료)') return;
       const orig = Number(document.getElementById('chtOrigPrice').value) || 0;
       const disc = Math.min(100, Math.max(0, Number(document.getElementById('chtDiscount').value) || 0));
       document.getElementById('chtAmount').value = Math.round(orig * (1 - disc / 100));
@@ -4143,14 +4747,18 @@ function jsonResponse(obj) {
       const payMethod = document.getElementById('chtPay').value;
       const origPrice = Number(document.getElementById('chtOrigPrice').value) || 0;
       const discountRate = Number(document.getElementById('chtDiscount').value) || 0;
-      const amount = (payMethod === '티켓차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
+      const amount = (payMethod === '티켓차감' || payMethod === '샷차감' || payMethod === '서비스(무료)') ? 0 : (Number(document.getElementById('chtAmount').value) || 0);
+      const deductShots = payMethod === '샷차감' ? Math.max(1, Number(document.getElementById('chtDeductShots')?.value) || 100) : 0;
 
-      // 기존 차트 수정 시 정액권 차감액 원복 후 재반영
-      if (existingChart && existingChart.paymentMethod === '정액권차감' && existingChart.ticketIdUsed) {
+      // 기존 차트 수정 시 정액권/샷권 차감액 원복 후 재반영
+      if (existingChart && existingChart.ticketIdUsed) {
         const oldTicket = state.tickets.find(x => x.id === existingChart.ticketIdUsed);
-        if (oldTicket && oldTicket.type === 'amount') {
+        if (oldTicket && existingChart.paymentMethod === '정액권차감' && oldTicket.type === 'amount') {
           oldTicket.remainingAmount = (Number(oldTicket.remainingAmount) || 0) + (Number(existingChart.amount) || 0);
           if (oldTicket.remainingAmount > 0) oldTicket.status = 'active';
+        } else if (oldTicket && existingChart.paymentMethod === '샷차감' && oldTicket.type === 'shot') {
+          oldTicket.remainingCount = (Number(oldTicket.remainingCount) || 0) + (Number(existingChart.shotsDeducted) || 0);
+          if (oldTicket.remainingCount > 0) oldTicket.status = 'active';
         }
       }
 
@@ -4162,6 +4770,13 @@ function jsonResponse(obj) {
           t.remainingAmount = Math.max(0, (Number(t.remainingAmount) || 0) - amount);
           if (t.remainingAmount <= 0) t.status = 'used';
         }
+      } else if (payMethod === '샷차감') {
+        ticketId = document.getElementById('chtShotTicketId')?.value || '';
+        const t = state.tickets.find(x => x.id === ticketId);
+        if (t && t.type === 'shot') {
+          t.remainingCount = Math.max(0, (Number(t.remainingCount) || 0) - deductShots);
+          if (t.remainingCount <= 0) t.status = 'used';
+        }
       }
       const nextVisitDate = document.getElementById('chtNext').value;
       const chartPayload = {
@@ -4171,6 +4786,7 @@ function jsonResponse(obj) {
         date: document.getElementById('chtDate').value || TODAY,
         programId: progId,
         programName: prog ? prog.name : (progSearchText || '맞춤 관리'),
+        therapist: document.getElementById('chtTherapist')?.value || '',
         paymentMethod: payMethod,
         originalPrice: origPrice,
         discountRate,
@@ -4180,10 +4796,13 @@ function jsonResponse(obj) {
         homecareGuide: document.getElementById('chtHome').value.trim() || '-',
         nextVisitDate,
         ticketIdUsed: ticketId,
+        shotsDeducted: deductShots,
         scoreMoisture: Number(document.getElementById('chtScoreMoisture')?.value) || 5,
         scoreRedness: Number(document.getElementById('chtScoreRedness')?.value) || 5,
         scoreTrouble: Number(document.getElementById('chtScoreTrouble')?.value) || 5,
-        beforeAfterMemo: document.getElementById('chtBeforeAfter')?.value.trim() || ''
+        beforeAfterMemo: document.getElementById('chtBeforeAfter')?.value.trim() || '',
+        beforePhoto: document.getElementById('chtBeforePhotoVal')?.value.trim() || '',
+        afterPhoto: document.getElementById('chtAfterPhotoVal')?.value.trim() || ''
       };
 
       if (existingChart) {
@@ -4235,23 +4854,256 @@ function jsonResponse(obj) {
     }
 
     /*************************************************************************
-     * 7-B. PRODUCT SALES REGISTRATION & DEDUCTION
+     * 7-A2. BEFORE / AFTER PHOTO UPLOAD, COMPRESSION & COMPARISON VIEWER
      *************************************************************************/
+    function resolvePhotoUrl(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      if (!s) return '';
+      if (s.startsWith('data:image/')) return s;
+      // Google Drive 공유 링크 자동 썸네일 변환
+      const driveMatch = s.match(/drive\.google\.com\/(?:file\/d\/|open\?id=)([a-zA-Z0-9_-]+)/);
+      if (driveMatch) {
+        return `https://drive.google.com/thumbnail?id=${driveMatch[1]}&sz=w1000`;
+      }
+      return s;
+    }
+
+    function renderPhotoUploadFields(prefix, beforeVal = '', afterVal = '') {
+      const escAttr = v => String(v ?? '').replace(/"/g, '&quot;');
+      const renderSlot = (slotKey, label, badgeClass, val) => {
+        const cap = slotKey === 'before' ? 'Before' : 'After';
+        const valId = `${prefix}${cap}PhotoVal`;
+        const urlId = `${prefix}${cap}PhotoUrl`;
+        const prevId = `${prefix}${cap}PhotoPreview`;
+        const resolved = resolvePhotoUrl(val);
+        const isDataUrl = String(val || '').startsWith('data:image/');
+        return `
+          <div class="p-2.5 rounded-xl bg-white border border-cream-300 space-y-2">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeClass}">${label}</span>
+              <div class="flex items-center gap-1">
+                <label class="cursor-pointer px-2 py-1 rounded-lg bg-cream-100 hover:bg-cream-200 text-wood-700 text-[11px] font-semibold">
+                  사진 선택
+                  <input type="file" accept="image/*" class="hidden" onchange="onChartPhotoFileSelected(this, '${prefix}', '${cap}')" />
+                </label>
+                <button type="button" onclick="clearChartPhotoSlot('${prefix}', '${cap}')" class="px-1.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold" title="사진 삭제">&times;</button>
+              </div>
+            </div>
+            <input type="hidden" id="${valId}" value="${escAttr(val)}" />
+            <input id="${urlId}" type="text" value="${isDataUrl ? '' : escAttr(val)}" oninput="onChartPhotoUrlInput('${prefix}', '${cap}', this.value)" placeholder="또는 이미지/구글드라이브 링크 입력" class="w-full px-2.5 py-1.5 rounded-lg bg-cream-50 border border-cream-200 text-[11px] outline-none" />
+            <div id="${prevId}" class="${resolved ? '' : 'hidden'} relative">
+              ${resolved ? `<img src="${resolved}" class="w-full h-28 object-cover rounded-lg border border-cream-200" alt="${label}" />` : ''}
+            </div>
+          </div>`;
+      };
+      return `
+        <div class="pt-1 space-y-1.5">
+          <span class="block text-[11px] font-bold text-wood-600">📸 시술 전/후(Before &amp; After) 사진 첨부 (자동 압축 저장 또는 드라이브 링크)</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${renderSlot('before', 'BEFORE (관리 전)', 'bg-cream-200 text-wood-800', beforeVal)}
+            ${renderSlot('after', 'AFTER (관리 후)', 'bg-sage-100 text-sage-800', afterVal)}
+          </div>
+        </div>
+      `;
+    }
+
+    function updateChartPhotoPreview(prefix, cap, rawVal) {
+      const valEl = document.getElementById(`${prefix}${cap}PhotoVal`);
+      const prevEl = document.getElementById(`${prefix}${cap}PhotoPreview`);
+      if (valEl) valEl.value = rawVal || '';
+      if (!prevEl) return;
+      const resolved = resolvePhotoUrl(rawVal);
+      if (resolved) {
+        prevEl.innerHTML = `<img src="${resolved}" class="w-full h-28 object-cover rounded-lg border border-cream-200" alt="${cap}" />`;
+        prevEl.classList.remove('hidden');
+      } else {
+        prevEl.innerHTML = '';
+        prevEl.classList.add('hidden');
+      }
+    }
+
+    function onChartPhotoUrlInput(prefix, cap, urlText) {
+      updateChartPhotoPreview(prefix, cap, String(urlText || '').trim());
+    }
+
+    function clearChartPhotoSlot(prefix, cap) {
+      const urlEl = document.getElementById(`${prefix}${cap}PhotoUrl`);
+      if (urlEl) urlEl.value = '';
+      updateChartPhotoPreview(prefix, cap, '');
+    }
+
+    function onChartPhotoFileSelected(input, prefix, cap) {
+      const file = input?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          // 로컬 저장소 및 Google Sheets 셀 50,000자 제한을 안전하게 준수하도록 자동 압축
+          const canvas = document.createElement('canvas');
+          let maxDim = 600;
+          let quality = 0.72;
+          let dataUrl = '';
+
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+            canvas.width = Math.max(1, Math.round(img.width * ratio));
+            canvas.height = Math.max(1, Math.round(img.height * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            dataUrl = canvas.toDataURL('image/jpeg', quality);
+            if (dataUrl.length <= 36000) break;
+            maxDim = Math.round(maxDim * 0.8);
+            quality = Math.max(0.35, quality - 0.12);
+          }
+
+          const urlEl = document.getElementById(`${prefix}${cap}PhotoUrl`);
+          if (urlEl) urlEl.value = '';
+          updateChartPhotoPreview(prefix, cap, dataUrl);
+          showToast(`${cap === 'Before' ? '관리 전(Before)' : '관리 후(After)'} 사진이 최적화되어 첨부되었습니다.`, 'success');
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function openBeforeAfterCompareModal(chartId) {
+      const ch = state.charts.find(x => x.id === chartId);
+      if (!ch) return;
+      const cust = state.customers.find(c => c.id === ch.customerId);
+      const bUrl = resolvePhotoUrl(ch.beforePhoto);
+      const aUrl = resolvePhotoUrl(ch.afterPhoto);
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">📸 전/후 (Before &amp; After) 사진 비교</h3>
+              <p class="text-xs text-wood-500 mt-0.5">${cust ? `${cust.name} 고객님 · ` : ''}${ch.date} · ${ch.programName}${ch.therapist ? ` (담당 ${ch.therapist})` : ''}</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="rounded-xl border border-cream-300 overflow-hidden bg-cream-50">
+              <div class="px-3.5 py-2 bg-cream-200/70 text-xs font-bold text-wood-800">BEFORE (관리 전)</div>
+              ${bUrl ? `<img src="${bUrl}" class="w-full max-h-[52vh] object-contain bg-black/5" alt="Before" />` : `<div class="h-52 flex items-center justify-center text-xs text-wood-400">등록된 Before 사진 없음</div>`}
+            </div>
+            <div class="rounded-xl border border-sage-200 overflow-hidden bg-sage-50/40">
+              <div class="px-3.5 py-2 bg-sage-100 text-xs font-bold text-sage-800">AFTER (관리 후)</div>
+              ${aUrl ? `<img src="${aUrl}" class="w-full max-h-[52vh] object-contain bg-black/5" alt="After" />` : `<div class="h-52 flex items-center justify-center text-xs text-wood-400">등록된 After 사진 없음</div>`}
+            </div>
+          </div>
+
+          ${(ch.beforeAfterMemo || ch.skinCondition) ? `
+            <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 text-xs text-wood-700 space-y-1">
+              <p><strong>피부 컨디션:</strong> ${ch.skinCondition || '-'}</p>
+              ${ch.beforeAfterMemo ? `<p class="text-sage-700"><strong>✨ 변화 메모:</strong> ${ch.beforeAfterMemo}</p>` : ''}
+            </div>
+          ` : ''}
+
+          <div class="pt-1 flex justify-between items-center gap-2">
+            ${cust ? `<button type="button" onclick="openCustomerBeforeAfterGallery('${cust.id}')" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">회차별 전체 비교</button>` : '<span></span>'}
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">닫기</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openCustomerBeforeAfterGallery(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      const photoCharts = state.charts
+        .filter(ch => ch.customerId === customerId && (ch.beforePhoto || ch.afterPhoto))
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      if (photoCharts.length === 0) {
+        showToast('등록된 전/후 사진이 없습니다. 관리 차트 작성·수정 시 사진을 첨부해 주세요.', 'info');
+        return;
+      }
+
+      const photoEntries = [];
+      photoCharts.forEach(ch => {
+        if (ch.beforePhoto) photoEntries.push({ id: `${ch.id}_b`, label: `${ch.date} · ${ch.programName} [BEFORE]`, url: resolvePhotoUrl(ch.beforePhoto), memo: ch.beforeAfterMemo || ch.skinCondition || '' });
+        if (ch.afterPhoto) photoEntries.push({ id: `${ch.id}_a`, label: `${ch.date} · ${ch.programName} [AFTER]`, url: resolvePhotoUrl(ch.afterPhoto), memo: ch.beforeAfterMemo || ch.skinCondition || '' });
+      });
+
+      window._baGalleryEntries = photoEntries;
+      const leftIdx = 0;
+      const rightIdx = photoEntries.length - 1;
+
+      openModal(`
+        <div class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">📸 ${cust ? cust.name : '고객'} 회차별 전/후 비교 뷰</h3>
+              <p class="text-xs text-wood-500 mt-0.5">원하는 두 시점의 사진을 선택해 나란히 비교하며 상담할 수 있습니다. (총 ${photoEntries.length}장)</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <select id="baGalleryLeftSel" onchange="renderBaGallerySide('left', this.value)" class="w-full px-3 py-2 rounded-xl bg-cream-50 border border-cream-300 text-xs font-semibold outline-none">
+                ${photoEntries.map((pe, idx) => `<option value="${idx}" ${idx === leftIdx ? 'selected' : ''}>${pe.label}</option>`).join('')}
+              </select>
+              <div id="baGalleryLeftView" class="rounded-xl border border-cream-300 overflow-hidden bg-cream-50"></div>
+            </div>
+            <div class="space-y-2">
+              <select id="baGalleryRightSel" onchange="renderBaGallerySide('right', this.value)" class="w-full px-3 py-2 rounded-xl bg-sage-50 border border-sage-200 text-xs font-semibold outline-none">
+                ${photoEntries.map((pe, idx) => `<option value="${idx}" ${idx === rightIdx ? 'selected' : ''}>${pe.label}</option>`).join('')}
+              </select>
+              <div id="baGalleryRightView" class="rounded-xl border border-sage-200 overflow-hidden bg-sage-50/40"></div>
+            </div>
+          </div>
+
+          <div class="pt-1 flex justify-end">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">닫기</button>
+          </div>
+        </div>
+      `);
+      renderBaGallerySide('left', leftIdx);
+      renderBaGallerySide('right', rightIdx);
+    }
+
+    function renderBaGallerySide(side, idx) {
+      const entries = window._baGalleryEntries || [];
+      const item = entries[Number(idx)];
+      const el = document.getElementById(side === 'left' ? 'baGalleryLeftView' : 'baGalleryRightView');
+      if (!el || !item) return;
+      el.innerHTML = `
+        <img src="${item.url}" class="w-full max-h-[50vh] object-contain bg-black/5" alt="${item.label}" />
+        ${item.memo ? `<p class="p-2.5 text-[11px] text-wood-700 border-t border-cream-200">${item.memo}</p>` : ''}
+      `;
+    }
+
+    /*************************************************************************
+     * 7-B. PRODUCT SALES REGISTRATION & DEDUCTION (연속 다중 구매 지원)
+     *************************************************************************/
+    let productSaleSessionItems = [];
+
     function openProductSaleModal(customerId = '', presetInvId = '') {
+      productSaleSessionItems = [];
       const sellableItems = state.inventory.filter(i => i.category === '판매용');
       const allItems = sellableItems.length ? sellableItems : state.inventory;
-      const defaultInv = allItems.find(i => i.id === presetInvId) || allItems[0] || null;
+      const defaultInv = presetInvId ? (allItems.find(i => i.id === presetInvId) || state.inventory.find(i => i.id === presetInvId) || null) : (allItems[0] || null);
       const custOptions = state.customers.map(c => `<option value="${c.id}" ${c.id === customerId ? 'selected' : ''}>${c.name} (${c.phone})</option>`).join('');
-      const activeAmountTickets = customerId
-        ? state.tickets.filter(t => t.customerId === customerId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0)
+      const initialCustId = customerId || (state.customers[0]?.id || '');
+      const activeAmountTickets = initialCustId
+        ? state.tickets.filter(t => t.customerId === initialCustId && t.type === 'amount' && t.status === 'active' && t.remainingAmount > 0)
         : [];
 
       openModal(`
-        <form onsubmit="saveProductSale(event)" class="p-6 space-y-4">
+        <form onsubmit="saveProductSale(event, false)" class="p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-cream-200 pb-3">
-            <h3 class="text-lg font-bold text-wood-900">제품 판매 등록</h3>
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">제품 판매 등록</h3>
+              <p class="text-[11px] text-wood-500 mt-0.5">여러 제품을 함께 구매할 경우 <strong>[+ 추가 구매]</strong>로 연속 등록할 수 있습니다.</p>
+            </div>
             <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
           </div>
+
+          <div id="psSessionSummary" class="hidden p-3 rounded-xl bg-sage-50 border border-sage-200 space-y-1.5 text-xs"></div>
+
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">구매 고객 *</label>
@@ -4261,18 +5113,19 @@ function jsonResponse(obj) {
             </div>
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">판매 날짜</label>
-              <input id="psDate" type="date" value="${TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <input id="psDate" type="date" value="${TODAY}" onchange="applyProdSalePromotion()" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
             </div>
           </div>
           <div class="relative searchable-combobox">
             <label class="block text-xs font-semibold text-wood-700 mb-1">판매 제품 검색하여 선택 *</label>
             <input type="hidden" id="psInventoryId" value="${defaultInv ? defaultInv.id : ''}" />
             <div class="relative">
-              <input id="psInventorySearch" value="${defaultInv ? defaultInv.name.replace(/"/g, '&quot;') : ''}" onfocus="filterInventoryAutocomplete('ps', this.value)" oninput="onInventorySearchInput('ps', this.value)" required autocomplete="off" placeholder="제품명 또는 브랜드 일부를 입력하세요 (예: 크림, 50ml)" class="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
+              <input id="psInventorySearch" value="${defaultInv ? defaultInv.name.replace(/"/g, '&quot;') : ''}" onfocus="filterInventoryAutocomplete('ps', this.value)" oninput="onInventorySearchInput('ps', this.value)" autocomplete="off" placeholder="제품명 또는 브랜드 일부를 입력하세요 (예: 크림, 50ml)" class="w-full pl-3.5 pr-9 py-2.5 rounded-xl bg-cream-50 border border-cream-300 focus:border-wood-500 focus:bg-white text-sm outline-none" />
               <button type="button" onclick="clearInventoryAutocomplete('ps')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-wood-400 hover:text-wood-700 text-base px-1" title="검색어 지우기">&times;</button>
             </div>
             <div id="psInventoryDropdown" class="searchable-dropdown hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-cream-300 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-cream-100"></div>
           </div>
+          <div id="psPromoBanner" class="hidden px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-semibold flex items-center justify-between gap-2"></div>
           <div class="grid grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-wood-700 mb-1">수량</label>
@@ -4317,12 +5170,69 @@ function jsonResponse(obj) {
             <input id="psDeductStock" type="checkbox" checked class="rounded text-sage-600" />
             재고 수량 자동 차감 및 출고 이력 기록
           </label>
-          <div class="pt-2 flex justify-end gap-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">판매 등록</button>
+          <div class="pt-2 flex flex-wrap items-center justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-sm font-medium">취소</button>
+            <button type="button" onclick="saveProductSale(event, true)" class="px-4 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-semibold transition">+ 추가 구매</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold transition">등록 완료</button>
           </div>
         </form>
       `);
+      applyProdSalePromotion();
+    }
+
+    function renderProdSaleSessionSummary() {
+      const box = document.getElementById('psSessionSummary');
+      if (!box) return;
+      if (productSaleSessionItems.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const totalAmt = productSaleSessionItems.reduce((s, it) => s + (Number(it.finalAmount) || 0), 0);
+      box.innerHTML = `
+        <div class="flex items-center justify-between font-bold text-sage-800">
+          <span>방금 등록된 제품 (${productSaleSessionItems.length}건)</span>
+          <span>누적 합계 ${formatCurrency(totalAmt)}</span>
+        </div>
+        <div class="space-y-1 max-h-24 overflow-y-auto pt-1 border-t border-sage-200">
+          ${productSaleSessionItems.map((it, idx) => `
+            <div class="flex items-center justify-between text-[11px] text-wood-700">
+              <span class="truncate">${idx + 1}. ${it.productName} × ${it.qty}개${it.discountRate > 0 ? ` (${it.discountRate}% 할인)` : ''}</span>
+              <span class="font-bold text-wood-900 shrink-0 ml-2">${formatCurrency(it.finalAmount)}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      box.classList.remove('hidden');
+    }
+
+    function applyProdSalePromotion() {
+      const invId = document.getElementById('psInventoryId')?.value || '';
+      const date = document.getElementById('psDate')?.value || TODAY;
+      const pay = document.getElementById('psPayMethod')?.value || '카드';
+      const banner = document.getElementById('psPromoBanner');
+      if (!banner) return;
+
+      const promo = getActivePromotion('product', invId, date);
+      if (promo && pay !== '서비스(무료)') {
+        const qty = Math.max(1, Number(document.getElementById('psQty')?.value) || 1);
+        const unit = Number(document.getElementById('psUnitPrice')?.value) || 0;
+        const totalBase = qty * unit;
+        const calc = calcPromotedPrice(totalBase, promo);
+        const discInput = document.getElementById('psDiscount');
+        const finalInput = document.getElementById('psFinalAmount');
+        if (discInput) discInput.value = calc.effectiveDiscountRate;
+        if (finalInput) finalInput.value = calc.finalPrice;
+        banner.innerHTML = `
+          <span>🎉 프로모션 적용: ${promo.name} (${formatPromotionDiscountText(promo)})</span>
+          <span class="text-[11px] font-normal text-rose-500">${promo.startDate} ~ ${promo.endDate}</span>
+        `;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+        banner.innerHTML = '';
+        if (pay !== '서비스(무료)') recalcProdSale();
+      }
     }
 
     function onProdSaleCustomerChange() {
@@ -4340,7 +5250,7 @@ function jsonResponse(obj) {
       const opt = sel.options[sel.selectedIndex];
       if (opt && opt.dataset.price) {
         document.getElementById('psUnitPrice').value = opt.dataset.price;
-        recalcProdSale();
+        applyProdSalePromotion();
       }
     }
 
@@ -4351,7 +5261,7 @@ function jsonResponse(obj) {
         document.getElementById('psDiscount').value = 100;
         document.getElementById('psFinalAmount').value = 0;
       } else {
-        recalcProdSale();
+        applyProdSalePromotion();
       }
     }
 
@@ -4362,8 +5272,8 @@ function jsonResponse(obj) {
       document.getElementById('psFinalAmount').value = Math.round(qty * unit * (1 - disc / 100));
     }
 
-    function saveProductSale(e) {
-      e.preventDefault();
+    function saveProductSale(e, keepOpenForMore = false) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
       if (!Array.isArray(state.productSales)) state.productSales = [];
       const customerId = document.getElementById('psCustomerId').value;
       const cust = state.customers.find(c => c.id === customerId);
@@ -4374,10 +5284,19 @@ function jsonResponse(obj) {
         inv = state.inventory.find(i => i.name.toLowerCase() === invSearchText.toLowerCase());
         if (inv) invId = inv.id;
       }
+
+      // 이미 [추가 구매]로 1건 이상 저장했고 현재 입력란을 비운 채 [등록 완료]를 누른 경우 깔끔하게 종료
       if (!inv && !invSearchText) {
+        if (!keepOpenForMore && productSaleSessionItems.length > 0) {
+          closeModal();
+          renderAllCurrent();
+          showToast(`총 ${productSaleSessionItems.length}건의 제품 판매 등록을 완료했습니다.`, 'success');
+          return;
+        }
         showToast('판매할 제품을 검색하여 선택해 주세요.', 'info');
         return;
       }
+
       const qty = Math.max(1, Number(document.getElementById('psQty').value) || 1);
       const unitPrice = Number(document.getElementById('psUnitPrice').value) || 0;
       const discountRate = Number(document.getElementById('psDiscount').value) || 0;
@@ -4395,19 +5314,24 @@ function jsonResponse(obj) {
         }
       }
 
+      const activePromo = payMethod !== '서비스(무료)' ? getActivePromotion('product', invId, date) : null;
+      const rawNote = document.getElementById('psNote').value.trim();
+      const finalNote = rawNote || (activePromo && discountRate > 0 ? `[프로모션] ${activePromo.name}` : '');
+      const productName = inv ? inv.name : invSearchText;
+
       state.productSales.unshift({
         id: genId('ps'),
         customerId,
         date,
         inventoryId: invId,
-        productName: inv ? inv.name : invSearchText,
+        productName,
         qty,
         unitPrice,
         discountRate,
         finalAmount,
         paymentMethod: payMethod,
         ticketIdUsed,
-        note: document.getElementById('psNote').value.trim()
+        note: finalNote
       });
 
       if (document.getElementById('psDeductStock')?.checked && inv) {
@@ -4425,10 +5349,40 @@ function jsonResponse(obj) {
         });
       }
 
+      productSaleSessionItems.push({ productName, qty, discountRate, finalAmount });
       saveState();
-      closeModal();
       renderAllCurrent();
-      showToast('제품 판매가 등록되고 매출 및 재고에 반영되었습니다.');
+
+      if (keepOpenForMore) {
+        // 정액권 잔액 드롭다운 갱신 및 다음 제품 입력을 위해 제품 필드 초기화
+        onProdSaleCustomerChange();
+        renderProdSaleSessionSummary();
+        document.getElementById('psInventoryId').value = '';
+        const searchEl = document.getElementById('psInventorySearch');
+        if (searchEl) searchEl.value = '';
+        document.getElementById('psQty').value = 1;
+        document.getElementById('psUnitPrice').value = 0;
+        document.getElementById('psDiscount').value = payMethod === '서비스(무료)' ? 100 : 0;
+        document.getElementById('psFinalAmount').value = 0;
+        document.getElementById('psNote').value = '';
+        const promoBanner = document.getElementById('psPromoBanner');
+        if (promoBanner) {
+          promoBanner.classList.add('hidden');
+          promoBanner.innerHTML = '';
+        }
+        if (searchEl) {
+          searchEl.focus();
+          filterInventoryAutocomplete('ps', '');
+        }
+        showToast(`'${productName}' 등록 완료! 이어서 다음 제품을 선택해 주세요.`, 'success');
+      } else {
+        closeModal();
+        showToast(
+          productSaleSessionItems.length > 1
+            ? `총 ${productSaleSessionItems.length}건의 제품 판매가 등록되었습니다.`
+            : '제품 판매가 등록되고 매출 및 재고에 반영되었습니다.'
+        );
+      }
     }
 
     function deleteProductSale(id) {
@@ -5382,6 +6336,9 @@ function jsonResponse(obj) {
       const codeEl = document.getElementById('gasCodePreview');
       if (codeEl) codeEl.textContent = GAS_BACKEND_CODE;
 
+      renderPromotionsList();
+      renderTherapistsList();
+
       const container = document.getElementById('programListContainer');
       if (!container) return;
       if (!state.programs || state.programs.length === 0) {
@@ -5395,12 +6352,10 @@ function jsonResponse(obj) {
             <tr class="border-b border-cream-200 text-wood-500 text-xs whitespace-nowrap">
               <th class="py-2.5 px-3">카테고리</th>
               <th class="py-2.5 px-3">프로그램명</th>
-              <th class="py-2.5 px-3">소요시간</th>
-              <th class="py-2.5 px-3">1회</th>
-              <th class="py-2.5 px-3">3회</th>
-              <th class="py-2.5 px-3">5회</th>
-              <th class="py-2.5 px-3">10회</th>
-              <th class="py-2.5 px-3">추가 회차</th>
+              <th class="py-2.5 px-3">차감 단위 / 시간</th>
+              <th class="py-2.5 px-3">기본가</th>
+              <th class="py-2.5 px-3">패키지 가격표 (자유 회차 · 샷)</th>
+              <th class="py-2.5 px-3">진행 프로모션</th>
               <th class="py-2.5 px-3">연동 재고</th>
               <th class="py-2.5 px-3 text-right">관리</th>
             </tr>
@@ -5408,20 +6363,25 @@ function jsonResponse(obj) {
           <tbody class="divide-y divide-cream-200">
             ${state.programs.map(p => {
               const inv = p.linkedInventoryId ? state.inventory.find(i => i.id === p.linkedInventoryId) : null;
-              const customList = Array.isArray(p.customPrices) ? p.customPrices : [];
-              const customHtml = customList.length > 0
-                ? customList.map(cp => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded-md bg-sage-50 border border-sage-100 text-sage-700 text-[11px] font-medium whitespace-nowrap">${cp.label}: ${formatCurrency(cp.price)}</span>`).join('')
+              const isShot = p.unitType === 'shot';
+              const pkgs = getProgramPackages(p);
+              const pkgHtml = pkgs.length > 0
+                ? pkgs.map(pk => `<span class="inline-block px-2 py-0.5 mr-1 mb-1 rounded-md ${isShot ? 'bg-indigo-50 border border-indigo-100 text-indigo-700' : 'bg-sage-50 border border-sage-100 text-sage-700'} text-[11px] font-medium whitespace-nowrap">${pk.label}: ${formatCurrency(pk.price)}</span>`).join('')
                 : '<span class="text-wood-300">-</span>';
+              const activePromo = getActivePromotion('program', p.id, TODAY);
               return `
                 <tr class="hover:bg-cream-50">
                   <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-lg bg-cream-200 text-wood-700 text-[11px] font-semibold whitespace-nowrap">${p.category}</span></td>
                   <td class="py-3 px-3 font-bold text-wood-900 min-w-[140px]">${p.name}</td>
-                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${p.duration}분</td>
+                  <td class="py-3 px-3 whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isShot ? 'bg-indigo-100 text-indigo-800' : 'bg-cream-200 text-wood-700'}">${isShot ? `샷 단위 (${p.defaultShots || 100}샷)` : '횟수 단위'}</span>
+                    <span class="text-wood-500 text-xs ml-1">${p.duration}분</span>
+                  </td>
                   <td class="py-3 px-3 font-semibold whitespace-nowrap">${formatCurrency(p.priceSingle)}</td>
-                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price3) > 0 ? formatCurrency(p.price3) : '-'}</td>
-                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price5) > 0 ? formatCurrency(p.price5) : '-'}</td>
-                  <td class="py-3 px-3 text-wood-600 whitespace-nowrap">${Number(p.price10) > 0 ? formatCurrency(p.price10) : '-'}</td>
-                  <td class="py-3 px-3 text-xs">${customHtml}</td>
+                  <td class="py-3 px-3 text-xs">${pkgHtml}</td>
+                  <td class="py-3 px-3 text-xs whitespace-nowrap">
+                    ${activePromo ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">${activePromo.name} (${formatPromotionDiscountText(activePromo)})</span>` : '<span class="text-wood-300">-</span>'}
+                  </td>
                   <td class="py-3 px-3 text-xs text-sage-700 whitespace-nowrap">${inv ? `${inv.name} (-${p.linkedInventoryQty || 1})` : '-'}</td>
                   <td class="py-3 px-3 text-right whitespace-nowrap">
                     <button onclick="openProgramModal('${p.id}')" class="text-wood-600 hover:underline mr-2 font-medium">수정</button>
@@ -5438,7 +6398,8 @@ function jsonResponse(obj) {
     function openProgramModal(editId = null) {
       const p = editId ? state.programs.find(x => x.id === editId) : null;
       const linkedInv = p && p.linkedInventoryId ? state.inventory.find(i => i.id === p.linkedInventoryId) : null;
-      const customList = p && Array.isArray(p.customPrices) ? p.customPrices : [];
+      const isShot = p && p.unitType === 'shot';
+      const initialPackages = p ? getProgramPackages(p) : [];
 
       openModal(`
         <form onsubmit="saveProgram(event, '${editId || ''}')" class="p-6 space-y-4">
@@ -5458,35 +6419,39 @@ function jsonResponse(obj) {
           </div>
           <div>
             <label class="block text-xs font-semibold text-wood-700 mb-1">프로그램명 *</label>
-            <input id="prgName" value="${p ? p.name : ''}" required placeholder="예: 수분 진정 아로마 케어" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            <input id="prgName" value="${p ? String(p.name || '').replace(/"/g, '&quot;') : ''}" required placeholder="예: 수분 진정 케어, 슈링크 유니버스 리프팅" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+
+          <!-- 차감 단위 (횟수 vs 샷) & 기본가 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-cream-50 border border-cream-200">
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">1회 가격 *</label>
-              <input id="prgP1" type="number" min="0" value="${p ? p.priceSingle : 80000}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label class="block text-xs font-semibold text-wood-700 mb-1">차감 단위</label>
+              <select id="prgUnitType" onchange="onPrgUnitTypeChange()" class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-semibold outline-none">
+                <option value="count" ${!isShot ? 'selected' : ''}>횟수 단위 (회)</option>
+                <option value="shot" ${isShot ? 'selected' : ''}>샷 단위 (샷)</option>
+              </select>
+            </div>
+            <div id="prgDefaultShotsWrap" class="${isShot ? '' : 'hidden'}">
+              <label class="block text-xs font-semibold text-indigo-700 mb-1">기본 1회 시술 샷수</label>
+              <input id="prgDefaultShots" type="number" min="1" value="${p ? (p.defaultShots || 100) : 100}" placeholder="예: 100, 300" class="w-full px-3 py-2.5 rounded-xl bg-indigo-50/50 border border-indigo-200 text-sm font-bold text-indigo-900 outline-none" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">3회 가격</label>
-              <input id="prgP3" type="number" min="0" value="${p ? (p.price3 || 0) : 230000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">5회 가격</label>
-              <input id="prgP5" type="number" min="0" value="${p ? (p.price5 || 0) : 370000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-wood-700 mb-1">10회 가격</label>
-              <input id="prgP10" type="number" min="0" value="${p ? (p.price10 || 0) : 700000}" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+              <label id="prgPriceSingleLabel" class="block text-xs font-semibold text-wood-700 mb-1">${isShot ? '기본 1회 시술가 (원) *' : '기본 1회 가격 (원) *'}</label>
+              <input id="prgP1" type="number" min="0" value="${p ? p.priceSingle : 80000}" required class="w-full px-3 py-2.5 rounded-xl bg-white border border-cream-300 text-sm font-bold outline-none" />
             </div>
           </div>
 
-          <!-- Dynamic Custom Price Tiers -->
+          <!-- Dynamic Free-Input Price Tiers (자유 회차 / 샷 입력) -->
           <div class="p-3.5 rounded-xl bg-cream-50 border border-cream-200 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-bold text-wood-800">추가 회차 / 패키지 가격 (선택)</label>
-              <button type="button" onclick="addProgramCustomPriceRow()" class="px-2.5 py-1 rounded-lg bg-white border border-cream-300 hover:bg-cream-100 text-[11px] font-semibold text-wood-700 transition">+ 회차 추가</button>
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <label class="text-xs font-bold text-wood-800 block">패키지 가격표 (원하는 횟수 / 샷수 자유 입력)</label>
+                <span class="text-[11px] text-wood-500">1·3·5·10 고정 없이 원하는 수량(예: 2회, 4회, 7회, 300샷, 1000샷)과 가격을 자유롭게 입력하세요.</span>
+              </div>
+              <button type="button" onclick="addProgramCustomPriceRow()" class="px-2.5 py-1.5 rounded-lg bg-white border border-cream-300 hover:bg-cream-100 text-[11px] font-semibold text-wood-700 transition shrink-0">+ 패키지 추가</button>
             </div>
             <div id="prgCustomPricesList" class="space-y-2">
-              ${customList.length === 0 ? `<p class="text-[11px] text-wood-400">예: 2회, 7회, 20회, 1회 체험가 등 원하는 회차 가격을 자유롭게 추가할 수 있습니다.</p>` : ''}
+              ${initialPackages.length === 0 ? `<p class="text-[11px] text-wood-400">패키지가 필요하다면 [+ 패키지 추가]를 눌러 수량(회 또는 샷)과 가격을 입력하세요.</p>` : ''}
             </div>
           </div>
 
@@ -5512,7 +6477,18 @@ function jsonResponse(obj) {
         </form>
       `);
 
-      customList.forEach(cp => addProgramCustomPriceRow(cp.label, cp.price));
+      initialPackages.forEach(pk => addProgramCustomPriceRow(pk.count || '', pk.label, pk.price));
+    }
+
+    function onPrgUnitTypeChange() {
+      const unitType = document.getElementById('prgUnitType')?.value || 'count';
+      const isShot = unitType === 'shot';
+      document.getElementById('prgDefaultShotsWrap')?.classList.toggle('hidden', !isShot);
+      const lbl = document.getElementById('prgPriceSingleLabel');
+      if (lbl) lbl.textContent = isShot ? '기본 1회 시술가 (원) *' : '기본 1회 가격 (원) *';
+      document.querySelectorAll('#prgCustomPricesList .prg-unit-suffix').forEach(el => {
+        el.textContent = isShot ? '샷' : '회';
+      });
     }
 
     /*************************************************************************
@@ -5582,7 +6558,9 @@ function jsonResponse(obj) {
       } else if (prefix === 'cht') {
         const origEl = document.getElementById('chtOrigPrice');
         if (origEl) origEl.value = p.priceSingle;
-        recalcChtAmount();
+        const shotEl = document.getElementById('chtDeductShots');
+        if (shotEl && p.unitType === 'shot') shotEl.value = Number(p.defaultShots) || 100;
+        applyChtPromotion();
       }
     }
 
@@ -5672,7 +6650,7 @@ function jsonResponse(obj) {
       if (prefix === 'ps') {
         const priceEl = document.getElementById('psUnitPrice');
         if (priceEl) priceEl.value = inv.unitPrice;
-        recalcProdSale();
+        applyProdSalePromotion();
       }
     }
 
@@ -5692,17 +6670,23 @@ function jsonResponse(obj) {
       }
     });
 
-    function addProgramCustomPriceRow(label = '', price = '') {
+    function addProgramCustomPriceRow(count = '', label = '', price = '') {
       const listEl = document.getElementById('prgCustomPricesList');
       if (!listEl) return;
       const emptyHint = listEl.querySelector('p');
       if (emptyHint) emptyHint.remove();
 
+      const unitType = document.getElementById('prgUnitType')?.value || 'count';
+      const unitSuffix = unitType === 'shot' ? '샷' : '회';
       const row = document.createElement('div');
-      row.className = 'prg-custom-row flex items-center gap-2';
+      row.className = 'prg-custom-row flex flex-wrap sm:flex-nowrap items-center gap-2';
       row.innerHTML = `
-        <input type="text" value="${String(label || '').replace(/"/g, '&quot;')}" placeholder="예: 2회, 7회, 20회" class="prg-custom-label flex-1 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
-        <input type="number" min="0" value="${price !== '' && price !== undefined ? price : ''}" placeholder="가격(원)" class="prg-custom-price w-32 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+        <div class="flex items-center gap-1 w-28 shrink-0">
+          <input type="number" min="1" value="${count !== '' && count !== undefined ? count : ''}" placeholder="${unitType === 'shot' ? '300' : '4'}" class="prg-custom-count w-full px-2.5 py-2 rounded-lg bg-white border border-cream-300 text-xs font-bold outline-none" />
+          <span class="prg-unit-suffix text-xs font-semibold text-wood-600 shrink-0">${unitSuffix}</span>
+        </div>
+        <input type="text" value="${String(label || '').replace(/"/g, '&quot;')}" placeholder="표시명 (비워두면 자동 생성)" class="prg-custom-label flex-1 min-w-[110px] px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
+        <input type="number" min="0" value="${price !== '' && price !== undefined ? price : ''}" placeholder="가격(원)" class="prg-custom-price w-28 px-3 py-2 rounded-lg bg-white border border-cream-300 text-xs outline-none" />
         <button type="button" onclick="this.closest('.prg-custom-row').remove()" class="px-2.5 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold" title="삭제">&times;</button>
       `;
       listEl.appendChild(row);
@@ -5716,11 +6700,17 @@ function jsonResponse(obj) {
         return;
       }
 
+      const unitType = document.getElementById('prgUnitType')?.value === 'shot' ? 'shot' : 'count';
+      const defaultShots = unitType === 'shot' ? Math.max(1, Number(document.getElementById('prgDefaultShots')?.value) || 100) : 0;
+      const unitSuffix = unitType === 'shot' ? '샷' : '회';
+
       const customPrices = [];
       document.querySelectorAll('#prgCustomPricesList .prg-custom-row').forEach(row => {
-        const label = row.querySelector('.prg-custom-label')?.value.trim() || '';
+        const count = Number(row.querySelector('.prg-custom-count')?.value) || 0;
+        const rawLabel = row.querySelector('.prg-custom-label')?.value.trim() || '';
+        const label = rawLabel || (count > 0 ? `${count}${unitSuffix}` : '');
         const price = Number(row.querySelector('.prg-custom-price')?.value) || 0;
-        if (label) customPrices.push({ label, price });
+        if (label) customPrices.push({ count, label, price });
       });
 
       let linkedInventoryId = document.getElementById('prgInvId').value || '';
@@ -5735,10 +6725,12 @@ function jsonResponse(obj) {
         category: document.getElementById('prgCat').value.trim(),
         name,
         duration: Number(document.getElementById('prgDur').value) || 60,
+        unitType,
+        defaultShots,
         priceSingle: Number(document.getElementById('prgP1').value) || 0,
-        price3: Number(document.getElementById('prgP3').value) || 0,
-        price5: Number(document.getElementById('prgP5').value) || 0,
-        price10: Number(document.getElementById('prgP10').value) || 0,
+        price3: 0,
+        price5: 0,
+        price10: 0,
         customPrices,
         linkedInventoryId,
         linkedInventoryQty: Number(document.getElementById('prgInvQty').value) || 1
@@ -5761,6 +6753,334 @@ function jsonResponse(obj) {
         saveState();
         renderSettingsView();
         showToast('프로그램이 삭제되었습니다.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 9-B. PROMOTIONS & PERIOD DISCOUNT MANAGEMENT
+     *************************************************************************/
+    function renderPromotionsList() {
+      const container = document.getElementById('promotionListContainer');
+      if (!container) return;
+      const list = [...(state.promotions || [])].sort((a, b) => (b.endDate || '').localeCompare(a.endDate || ''));
+      if (list.length === 0) {
+        container.innerHTML = `<p class="py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">등록된 프로모션이 없습니다. [+ 프로모션 등록]으로 기간 한정 할인을 설정해 보세요.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(pr => {
+        const isLive = pr.active !== false && (!pr.startDate || TODAY >= pr.startDate) && (!pr.endDate || TODAY <= pr.endDate);
+        const isUpcoming = pr.active !== false && pr.startDate && TODAY < pr.startDate;
+        const statusBadge = pr.active === false
+          ? `<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold">비활성</span>`
+          : isLive
+            ? `<span class="px-2 py-0.5 rounded-full bg-sage-100 text-sage-700 text-[10px] font-bold">진행중</span>`
+            : isUpcoming
+              ? `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold">예정</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 text-[10px] font-bold">종료</span>`;
+        const typeLabel = pr.targetType === 'program' ? '프로그램' : (pr.targetType === 'product' ? '제품' : '전체');
+        const targetDisp = pr.targetName || (pr.targetType === 'program' ? '전체 프로그램' : (pr.targetType === 'product' ? '전체 제품' : '프로그램 · 제품 전체'));
+        return `
+          <div class="p-3.5 rounded-xl border ${isLive ? 'bg-rose-50/40 border-rose-200' : 'bg-cream-50 border-cream-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${statusBadge}
+                <span class="px-2 py-0.5 rounded-md bg-white border border-cream-300 text-wood-700 text-[10px] font-bold">${typeLabel}</span>
+                <span class="font-bold text-wood-900 text-sm">${pr.name}</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[11px]">${formatPromotionDiscountText(pr)}</span>
+              </div>
+              <p class="text-wood-600">대상: <strong>${targetDisp}</strong> · 기간: <span class="tabular-nums">${pr.startDate} ~ ${pr.endDate}</span>${pr.note ? ` · ${pr.note}` : ''}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+              <button type="button" onclick="togglePromotionActive('${pr.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-wood-700 font-semibold">${pr.active === false ? '활성화' : '중지'}</button>
+              <button type="button" onclick="openPromotionModal('${pr.id}')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-wood-700 font-semibold">수정</button>
+              <button type="button" onclick="deletePromotion('${pr.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold">삭제</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openPromotionModal(editId = null) {
+      const pr = editId ? (state.promotions || []).find(x => x.id === editId) : null;
+      const targetType = pr ? pr.targetType : 'program';
+      const escAttr = v => String(v ?? '').replace(/"/g, '&quot;');
+
+      openModal(`
+        <form onsubmit="savePromotion(event, '${editId || ''}')" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <h3 class="text-lg font-bold text-wood-900">${pr ? '프로모션 수정' : '기간 한정 프로모션 등록'}</h3>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">프로모션명 *</label>
+            <input id="promoName" value="${escAttr(pr ? pr.name : '')}" required placeholder="예: 12월 연말 리프팅 20% 특가, 홈케어 크림 할인전" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">적용 분류</label>
+              <select id="promoTargetType" onchange="onPromoTargetTypeChange('${pr ? escAttr(pr.targetId) : ''}')" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                <option value="program" ${targetType === 'program' ? 'selected' : ''}>관리 프로그램</option>
+                <option value="product" ${targetType === 'product' ? 'selected' : ''}>판매 제품</option>
+                <option value="all" ${targetType === 'all' ? 'selected' : ''}>프로그램 · 제품 전체</option>
+              </select>
+            </div>
+            <div id="promoTargetIdWrap" class="${targetType === 'all' ? 'hidden' : ''}">
+              <label class="block text-xs font-semibold text-wood-700 mb-1">적용 대상 선택</label>
+              <select id="promoTargetId" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none"></select>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">할인 방식</label>
+              <select id="promoDiscountType" onchange="onPromoDiscountTypeChange()" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none">
+                <option value="percent" ${(!pr || pr.discountType === 'percent') ? 'selected' : ''}>정률 할인 (%)</option>
+                <option value="fixed" ${pr && pr.discountType === 'fixed' ? 'selected' : ''}>정액 할인 (원)</option>
+              </select>
+            </div>
+            <div>
+              <label id="promoDiscountValLabel" class="block text-xs font-semibold text-rose-700 mb-1">${pr && pr.discountType === 'fixed' ? '할인 금액 (원) *' : '할인율 (%) *'}</label>
+              <input id="promoDiscountValue" type="number" min="1" value="${pr ? pr.discountValue : 10}" required class="w-full px-3 py-2.5 rounded-xl bg-rose-50/40 border border-rose-200 text-sm font-bold text-rose-700 outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">시작일 *</label>
+              <input id="promoStart" type="date" value="${pr ? pr.startDate : TODAY}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">종료일 *</label>
+              <input id="promoEnd" type="date" value="${pr ? pr.endDate : addDays(TODAY, 30)}" required class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">메모 (선택)</label>
+            <input id="promoNote" value="${escAttr(pr ? pr.note : '')}" placeholder="예: 신규·기존 고객 모두 적용" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <label class="flex items-center gap-2 text-xs text-wood-700 cursor-pointer">
+            <input id="promoActive" type="checkbox" ${(!pr || pr.active !== false) ? 'checked' : ''} class="rounded text-rose-600" />
+            프로모션 활성화 (체크 시 설정 기간 동안 자동 할인 적용)
+          </label>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">저장</button>
+          </div>
+        </form>
+      `);
+      onPromoTargetTypeChange(pr ? (pr.targetId || '') : '');
+    }
+
+    function onPromoTargetTypeChange(selectedId = '') {
+      const type = document.getElementById('promoTargetType')?.value || 'program';
+      const wrap = document.getElementById('promoTargetIdWrap');
+      const sel = document.getElementById('promoTargetId');
+      if (!wrap || !sel) return;
+      if (type === 'all') {
+        wrap.classList.add('hidden');
+        sel.innerHTML = '';
+        return;
+      }
+      wrap.classList.remove('hidden');
+      if (type === 'program') {
+        sel.innerHTML = `<option value="">전체 프로그램 적용</option>` + (state.programs || []).map(p =>
+          `<option value="${p.id}" ${p.id === selectedId ? 'selected' : ''}>[${p.category}] ${p.name}</option>`
+        ).join('');
+      } else {
+        const sellable = (state.inventory || []).filter(i => i.category === '판매용');
+        const pool = sellable.length ? sellable : (state.inventory || []);
+        sel.innerHTML = `<option value="">전체 제품 적용</option>` + pool.map(i =>
+          `<option value="${i.id}" ${i.id === selectedId ? 'selected' : ''}>${i.name}${i.brand ? ` (${i.brand})` : ''}</option>`
+        ).join('');
+      }
+    }
+
+    function onPromoDiscountTypeChange() {
+      const dt = document.getElementById('promoDiscountType')?.value || 'percent';
+      const lbl = document.getElementById('promoDiscountValLabel');
+      const inp = document.getElementById('promoDiscountValue');
+      if (lbl) lbl.textContent = dt === 'fixed' ? '할인 금액 (원) *' : '할인율 (%) *';
+      if (inp) {
+        if (dt === 'fixed' && Number(inp.value) <= 100) inp.value = 10000;
+        if (dt === 'percent' && Number(inp.value) > 100) inp.value = 10;
+      }
+    }
+
+    function savePromotion(e, editId) {
+      e.preventDefault();
+      if (!Array.isArray(state.promotions)) state.promotions = [];
+      const targetType = document.getElementById('promoTargetType').value;
+      const targetId = targetType === 'all' ? '' : (document.getElementById('promoTargetId')?.value || '');
+      let targetName = '프로그램 · 제품 전체';
+      if (targetType === 'program') {
+        const p = state.programs.find(x => x.id === targetId);
+        targetName = p ? p.name : '전체 프로그램';
+      } else if (targetType === 'product') {
+        const inv = state.inventory.find(x => x.id === targetId);
+        targetName = inv ? inv.name : '전체 제품';
+      }
+      const startDate = document.getElementById('promoStart').value || TODAY;
+      const endDate = document.getElementById('promoEnd').value || startDate;
+      if (endDate < startDate) {
+        showToast('종료일은 시작일 이후여야 합니다.', 'info');
+        return;
+      }
+      const payload = {
+        id: editId || genId('promo'),
+        name: document.getElementById('promoName').value.trim(),
+        targetType,
+        targetId,
+        targetName,
+        discountType: document.getElementById('promoDiscountType').value === 'fixed' ? 'fixed' : 'percent',
+        discountValue: Math.max(1, Number(document.getElementById('promoDiscountValue').value) || 0),
+        startDate,
+        endDate,
+        active: Boolean(document.getElementById('promoActive')?.checked),
+        note: document.getElementById('promoNote').value.trim()
+      };
+      if (editId) {
+        const idx = state.promotions.findIndex(x => x.id === editId);
+        if (idx >= 0) state.promotions[idx] = payload;
+      } else {
+        state.promotions.unshift(payload);
+      }
+      saveState();
+      closeModal();
+      renderSettingsView();
+      showToast(editId ? '프로모션이 수정되었습니다.' : '새 프로모션이 등록되었습니다.');
+    }
+
+    function togglePromotionActive(id) {
+      const pr = (state.promotions || []).find(x => x.id === id);
+      if (!pr) return;
+      pr.active = pr.active === false ? true : false;
+      saveState();
+      renderSettingsView();
+      showToast(pr.active ? '프로모션이 활성화되었습니다.' : '프로모션이 중지되었습니다.', 'info');
+    }
+
+    function deletePromotion(id) {
+      showConfirm('프로모션 삭제', '이 프로모션을 삭제하시겠습니까?', () => {
+        state.promotions = (state.promotions || []).filter(x => x.id !== id);
+        saveState();
+        renderSettingsView();
+        showToast('프로모션이 삭제되었습니다.', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 9-B2. THERAPIST (담당 관리사) MANAGEMENT
+     *************************************************************************/
+    function renderTherapistsList() {
+      const container = document.getElementById('therapistListContainer');
+      if (!container) return;
+      const list = state.therapists || [];
+      if (list.length === 0) {
+        container.innerHTML = `<p class="col-span-full py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">등록된 담당 관리사가 없습니다. [+ 관리사 추가]를 눌러 등록해 주세요.</p>`;
+        return;
+      }
+
+      container.innerHTML = list.map(th => `
+        <div class="p-4 rounded-xl border ${th.active === false ? 'bg-stone-50 border-stone-200 opacity-70' : 'bg-cream-50 border-cream-200'} flex flex-col justify-between gap-2 text-xs">
+          <div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-bold text-wood-900 text-sm truncate">${th.name}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white border border-cream-300 text-wood-700 text-[10px] font-semibold">${th.role || '관리사'}</span>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${th.active === false ? 'bg-stone-200 text-stone-600' : 'bg-sage-100 text-sage-700'}">${th.active === false ? '휴직/비활성' : '재직중'}</span>
+            </div>
+            <p class="text-wood-600 mt-1.5">인센티브율: <strong class="text-sage-700">${Number(th.commissionRate) || 0}%</strong>${th.note ? ` · ${th.note}` : ''}</p>
+          </div>
+          <div class="flex justify-end gap-1.5 pt-1 border-t border-cream-200/70">
+            <button type="button" onclick="openTherapistModal('${th.id}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-cream-100 border border-cream-300 text-wood-700 font-semibold">수정</button>
+            <button type="button" onclick="deleteTherapist('${th.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold">삭제</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openTherapistModal(editId = null) {
+      const th = editId ? (state.therapists || []).find(x => x.id === editId) : null;
+      const escAttr = v => String(v ?? '').replace(/"/g, '&quot;');
+      openModal(`
+        <form onsubmit="saveTherapist(event, '${editId || ''}')" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <h3 class="text-lg font-bold text-wood-900">${th ? '관리사 정보 수정' : '새 담당 관리사 추가'}</h3>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">이름/호칭 *</label>
+              <input id="thName" value="${escAttr(th ? th.name : '')}" required placeholder="예: 원장님, 김지은 실장" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">직급 / 역할</label>
+              <input id="thRole" value="${escAttr(th ? (th.role || '') : '관리사')}" placeholder="예: 원장, 실장, 테라피스트" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-sage-700 mb-1">시술 인센티브율 (%)</label>
+              <input id="thRate" type="number" min="0" max="100" step="0.5" value="${th ? (Number(th.commissionRate) || 0) : 0}" class="w-full px-3 py-2.5 rounded-xl bg-sage-50/50 border border-sage-200 text-sm font-bold text-sage-800 outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-wood-700 mb-1">메모 (선택)</label>
+              <input id="thNote" value="${escAttr(th ? (th.note || '') : '')}" placeholder="예: 리프팅·윤곽 전담" class="w-full px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-wood-700 cursor-pointer">
+            <input id="thActive" type="checkbox" ${(!th || th.active !== false) ? 'checked' : ''} class="rounded text-sage-600" />
+            활성 상태 (예약·차트 담당자 선택 목록에 표시)
+          </label>
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">저장</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveTherapist(e, editId) {
+      e.preventDefault();
+      if (!Array.isArray(state.therapists)) state.therapists = [];
+      const name = document.getElementById('thName').value.trim();
+      if (!name) return;
+      const dup = state.therapists.some(t => t.id !== editId && t.name === name);
+      if (dup) {
+        showToast('이미 같은 이름의 관리사가 등록되어 있습니다.', 'info');
+        return;
+      }
+      const prev = editId ? state.therapists.find(t => t.id === editId) : null;
+      const payload = {
+        id: editId || genId('th'),
+        name,
+        role: document.getElementById('thRole').value.trim() || '관리사',
+        commissionRate: Math.max(0, Math.min(100, Number(document.getElementById('thRate').value) || 0)),
+        active: Boolean(document.getElementById('thActive')?.checked),
+        note: document.getElementById('thNote').value.trim()
+      };
+      if (editId) {
+        const idx = state.therapists.findIndex(t => t.id === editId);
+        if (idx >= 0) state.therapists[idx] = payload;
+        // 이름이 바뀌었으면 기존 예약/차트의 담당자명도 함께 동기화
+        if (prev && prev.name !== payload.name) {
+          (state.appointments || []).forEach(a => { if (a.therapist === prev.name) a.therapist = payload.name; });
+          (state.charts || []).forEach(c => { if (c.therapist === prev.name) c.therapist = payload.name; });
+        }
+      } else {
+        state.therapists.push(payload);
+      }
+      saveState();
+      closeModal();
+      renderAllCurrent();
+      showToast(editId ? '관리사 정보가 수정되었습니다.' : '새 관리사가 등록되었습니다.');
+    }
+
+    function deleteTherapist(id) {
+      showConfirm('관리사 삭제', '이 담당 관리사를 목록에서 삭제하시겠습니까? (기존 차트 기록은 유지됩니다)', () => {
+        state.therapists = (state.therapists || []).filter(t => t.id !== id);
+        saveState();
+        renderAllCurrent();
+        showToast('관리사가 삭제되었습니다.', 'info');
       });
     }
 
@@ -6320,6 +7640,7 @@ function jsonResponse(obj) {
               { id: 'remind', label: '방문 전날 리마인드' },
               { id: 'aftercare', label: '시술 후 홈케어' },
               { id: 'ticket', label: '관리권 잔여 안내' },
+              { id: 'birthday', label: '🎂 생일 축하' },
               { id: 'dormant', label: '재방문 안부' }
             ].map(t => `
               <button type="button" onclick="selectMessageTemplate('${t.id}')" data-msgtpl="${t.id}" class="msg-tpl-btn px-3 py-1.5 rounded-xl text-xs font-semibold transition ${t.id === defaultType ? 'bg-wood-500 text-white' : 'bg-cream-100 text-wood-700 hover:bg-cream-200'}">${t.label}</button>
@@ -6368,11 +7689,15 @@ function jsonResponse(obj) {
         text = `[한움에스테틱 관리 후 안내]\n\n${custName} 고객님, 오늘 방문해 주셔서 감사합니다 :)\n오늘 받으신 [${progStr}] 효과가 오래 유지될 수 있도록 아래 홈케어를 권장드립니다.\n\n• 홈케어 가이드: ${homecare}${nextDate}\n\n피부 컨디션에 궁금한 점이 있으시면 언제든 메시지 주세요!`;
       } else if (type === 'ticket') {
         const ticketInfo = activeTicket
-          ? (activeTicket.type === 'count'
-            ? `${activeTicket.name} — 잔여 ${activeTicket.remainingCount}회 / 총 ${activeTicket.totalCount}회`
-            : `${activeTicket.name} — 잔여 ${formatCurrency(activeTicket.remainingAmount)} / 총 ${formatCurrency(activeTicket.totalAmount)}`)
+          ? (activeTicket.type === 'shot'
+            ? `${activeTicket.name} — 잔여 ${Number(activeTicket.remainingCount).toLocaleString()}샷 / 총 ${Number(activeTicket.totalCount).toLocaleString()}샷`
+            : activeTicket.type === 'count'
+              ? `${activeTicket.name} — 잔여 ${activeTicket.remainingCount}회 / 총 ${activeTicket.totalCount}회`
+              : `${activeTicket.name} — 잔여 ${formatCurrency(activeTicket.remainingAmount)} / 총 ${formatCurrency(activeTicket.totalAmount)}`)
           : '현재 보유 중인 활성 관리권이 없습니다.';
         text = `[한움에스테틱 관리권 잔여 안내]\n\n안녕하세요, ${custName} 고객님 :)\n현재 보유하고 계신 관리권 현황 안내드립니다.\n\n• ${ticketInfo}\n\n다음 방문 희망 날짜와 시간을 알려주시면 편하신 시간으로 예약 도와드리겠습니다.`;
+      } else if (type === 'birthday') {
+        text = `[한움에스테틱 생일 축하 안내 🎂]\n\n${custName} 고객님, 생일을 진심으로 축하드립니다!\n늘 한움에스테틱을 믿고 찾아주셔서 감사드리며, 행복하고 빛나는 한 해가 되시길 바랍니다 :)\n\n생일을 맞아 이번 달 방문 시 사용하실 수 있는 [생일 축하 특별 혜택]을 준비해 두었습니다.\n편하신 날짜와 시간을 알려주시면 정성껏 케어해 드리겠습니다!`;
       } else {
         text = `[한움에스테틱 안부 인사]\n\n안녕하세요, ${custName} 고객님! 한움에스테틱입니다 :)\n요즘 환절기/일교차로 피부가 쉽게 건조해질 수 있는 시기인데 잘 지내고 계신가요?\n\n오랜만에 편안히 쉬시며 피부 컨디션 점검 받아보실 수 있도록 원하시는 일정 알려주시면 정성껏 준비해 두겠습니다.\n오늘도 건강한 하루 보내세요!`;
       }
