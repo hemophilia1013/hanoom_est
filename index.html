@@ -369,14 +369,14 @@
         </div>
       </div>
 
-      <!-- Monthly Birthday Alerts -->
+      <!-- Monthly Birthday Alerts (D-30 / 1개월 전부터 미리 표시) -->
       <div class="bg-white rounded-2xl border border-cream-300 p-5 sm:p-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
-            <h3 class="text-base font-bold text-wood-900">🎂 이달의 생일 고객 자동 알림</h3>
-            <p class="text-xs text-wood-500 mt-0.5">이번 달 생일 고객을 자동으로 모아 축하 문자 복사 및 생일 서비스 혜택을 바로 지급할 수 있습니다.</p>
+            <h3 class="text-base font-bold text-wood-900">🎂 다가오는 생일 고객 알림 (1개월 전 D-30부터)</h3>
+            <p class="text-xs text-wood-500 mt-0.5">생일 30일 전부터 자동 표시되며, 솔라피 연동 시 생일 정확히 1개월 전(오전 10시) 축하 메시지가 자동 발송됩니다.</p>
           </div>
-          <span id="birthdayAlertCountBadge" class="self-start sm:self-auto text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700">이달의 생일 0명</span>
+          <span id="birthdayAlertCountBadge" class="self-start sm:self-auto text-xs font-bold px-3 py-1 rounded-full bg-rose-100 text-rose-700">다가오는 생일 0명</span>
         </div>
         <div id="birthdayAlertContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
       </div>
@@ -676,6 +676,82 @@
             <button type="button" onclick="runGasBackupAction('runBackupNow')" class="px-3.5 py-2 rounded-xl bg-white hover:bg-sage-100 border border-sage-200 text-sage-800 text-xs font-semibold transition">지금 즉시 백업</button>
             <button type="button" onclick="runGasBackupAction('setupAutoBackup')" class="px-3.5 py-2 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition shadow-xs">매일 새벽 3시 자동백업 켜기</button>
           </div>
+        </div>
+
+        <!-- KakaoTalk AlimTalk & Birthday Auto-Messaging Panel (Solapi) -->
+        <div class="p-4 sm:p-5 rounded-xl bg-amber-50/60 border border-amber-200 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <p class="text-sm font-bold text-wood-900">💬 카카오 알림톡 &amp; 생일 1개월 전 자동 발송 (솔라피 연동)</p>
+                <span id="solapiStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-200 text-stone-600">미설정</span>
+              </div>
+              <p class="text-[11px] text-wood-600 mt-0.5">API Key·Secret은 공개 코드가 아닌 <strong>Apps Script 서버 금고</strong>에만 안전하게 저장됩니다. (예약확정·홈케어·전날 17시 리마인드·생일 1개월 전 10시 자동 발송)</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 shrink-0">
+              <button type="button" onclick="loadMessagingConfigFromGas()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-200 text-wood-700 text-xs font-semibold transition">상태 새로고침</button>
+              <button type="button" onclick="openSolapiTestSendModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 border border-amber-200 text-amber-900 text-xs font-semibold transition">테스트 발송</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">솔라피 API Key</label>
+              <input id="solApiKey" type="text" autocomplete="off" placeholder="NCS..." class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+              <span id="solApiKeyHint" class="text-[10px] text-wood-400"></span>
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">솔라피 API Secret</label>
+              <input id="solApiSecret" type="password" autocomplete="off" placeholder="변경 시에만 입력" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+              <span id="solApiSecretHint" class="text-[10px] text-wood-400"></span>
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">등록된 발신번호 *</label>
+              <input id="solSender" type="text" placeholder="01012345678" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">카카오 채널 ID (PFID)</label>
+              <input id="solPfId" type="text" placeholder="KA01PF..." class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">예약확정 템플릿 ID</label>
+              <input id="solTplConfirm" type="text" placeholder="KA01TP..." class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">방문리마인드 템플릿 ID</label>
+              <input id="solTplRemind" type="text" placeholder="KA01TP..." class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">홈케어안내 템플릿 ID</label>
+              <input id="solTplAftercare" type="text" placeholder="KA01TP..." class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+            <div>
+              <label class="block font-semibold text-wood-700 mb-1">무료수신거부 080 번호 (생일용)</label>
+              <input id="solUnsub080" type="text" placeholder="080-000-0000" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" />
+            </div>
+          </div>
+
+          <div class="text-xs">
+            <label class="block font-semibold text-wood-700 mb-1">🎂 생일 1개월 전 자동 발송 문구 (<code class="bg-white px-1 rounded">#{고객명}</code> 자동 치환 · 친구톡/LMS 자동 대체)</label>
+            <textarea id="solBirthdayText" rows="2" class="w-full px-3 py-2 rounded-xl bg-white border border-cream-300 outline-none" placeholder="#{고객명}님, 다가오는 생일을 미리 축하드립니다!"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div class="flex flex-wrap gap-x-4 gap-y-2 text-xs text-wood-800">
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="solEnableConfirm" type="checkbox" checked class="rounded text-amber-600" />예약 확정 시 자동발송</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="solEnableAftercare" type="checkbox" checked class="rounded text-amber-600" />관리 완료 시 홈케어 발송</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="solEnableRemind" type="checkbox" checked class="rounded text-amber-600" />전날 17시 리마인드</label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input id="solEnableBirthday" type="checkbox" checked class="rounded text-amber-600" />생일 1개월 전 10시 발송</label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="saveSolapiConfigToGas()" class="px-4 py-2 rounded-xl bg-wood-600 hover:bg-wood-700 text-white text-xs font-semibold transition">서버 금고에 저장</button>
+              <button type="button" onclick="setupGasMessagingTriggers()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition shadow-xs">매일 자동발송 트리거 켜기</button>
+            </div>
+          </div>
+          <p id="solapiTriggerStatusText" class="text-[11px] text-wood-500"></p>
         </div>
 
         <!-- Deployment Steps -->
@@ -1621,6 +1697,10 @@ function jsonResponse(obj) {
           }
           if (json.status === 'ok' && json.data) {
             if (typeof json.pinEnabled === 'boolean') updateGasPinStatusBadge(json.pinEnabled);
+            if (json.messagingConfig) {
+              messagingConfigCache = json.messagingConfig;
+              populateSolapiSettingsUI(messagingConfigCache);
+            }
             // Merge safely
             ['customers', 'tickets', 'charts', 'productSales', 'appointments', 'inventory', 'inventoryLogs', 'programs', 'expenses', 'promotions', 'therapists'].forEach(k => {
               if (Array.isArray(json.data[k])) state[k] = json.data[k];
@@ -1918,6 +1998,226 @@ function jsonResponse(obj) {
         if (statusEl) statusEl.textContent = '⚠ Drive/트리거 권한이 최초 1회 필요합니다. Apps Script 편집기에서 setupAutoBackupTrigger()를 1회 실행해 권한을 승인해 주세요.';
         showToast('Apps Script에서 Drive 권한 최초 1회 승인이 필요합니다.', 'info');
       }
+    }
+
+    /*************************************************************************
+     * 3-B. SOLAPI KAKAOTALK ALIMTALK & BIRTHDAY AUTO-MESSAGING
+     *************************************************************************/
+    let messagingConfigCache = null;
+
+    function populateSolapiSettingsUI(cfg) {
+      if (!cfg) return;
+      const badge = document.getElementById('solapiStatusBadge');
+      if (badge) {
+        if (cfg.configured) {
+          badge.textContent = '✅ 연동됨';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-800';
+        } else {
+          badge.textContent = '미설정';
+          badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-200 text-stone-600';
+        }
+      }
+      const keyHint = document.getElementById('solApiKeyHint');
+      if (keyHint) keyHint.textContent = cfg.apiKeyMasked ? `현재 저장됨: ${cfg.apiKeyMasked}` : '';
+      const secHint = document.getElementById('solApiSecretHint');
+      if (secHint) secHint.textContent = cfg.hasSecret ? '🔒 서버 금고에 저장됨 (변경 시에만 입력)' : '미저장';
+
+      const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ''; };
+      const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val !== false; };
+      setVal('solSender', cfg.senderNumber);
+      setVal('solPfId', cfg.pfId);
+      setVal('solTplConfirm', cfg.tplConfirm);
+      setVal('solTplRemind', cfg.tplRemind);
+      setVal('solTplAftercare', cfg.tplAftercare);
+      setVal('solUnsub080', cfg.unsubscribe080);
+      setVal('solBirthdayText', cfg.birthdayText);
+      setChk('solEnableConfirm', cfg.enableConfirm);
+      setChk('solEnableAftercare', cfg.enableAftercare);
+      setChk('solEnableRemind', cfg.enableRemind);
+      setChk('solEnableBirthday', cfg.enableBirthday);
+
+      const trigEl = document.getElementById('solapiTriggerStatusText');
+      if (trigEl) {
+        const parts = [];
+        if (cfg.hasRemindTrigger) parts.push('✅ 전날 17시 리마인드 트리거 활성');
+        if (cfg.hasBirthdayTrigger) parts.push('✅ 오전 10시 생일 1개월 전 트리거 활성');
+        trigEl.textContent = parts.length ? parts.join(' · ') : '아직 매일 자동 발송 트리거가 켜지지 않았습니다. 설정 저장 후 [매일 자동발송 트리거 켜기]를 눌러 주세요.';
+      }
+    }
+
+    async function loadMessagingConfigFromGas(silent = false) {
+      const url = getGasUrl();
+      if (!url) {
+        if (!silent) showToast('먼저 GAS 웹 앱 URL을 저장하고 연결해 주세요.', 'info');
+        return;
+      }
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'getMessagingConfig', pin: getGasPin() })
+        });
+        const json = await res.json();
+        if (json.status === 'unauthorized') {
+          openGasPinPromptModal('pull');
+          return;
+        }
+        if (json.status === 'ok' && json.config) {
+          messagingConfigCache = json.config;
+          populateSolapiSettingsUI(messagingConfigCache);
+          if (!silent) showToast('솔라피 알림톡 설정 상태를 불러왔습니다.', 'success');
+        }
+      } catch (err) {
+        console.error('loadMessagingConfig error:', err);
+      }
+    }
+
+    async function saveSolapiConfigToGas() {
+      const url = getGasUrl();
+      if (!url) {
+        showToast('먼저 GAS 웹 앱 URL을 저장하고 연결해 주세요.', 'info');
+        return;
+      }
+      const config = {
+        apiKey: document.getElementById('solApiKey')?.value.trim() || '',
+        apiSecret: document.getElementById('solApiSecret')?.value.trim() || '',
+        senderNumber: document.getElementById('solSender')?.value.trim() || '',
+        pfId: document.getElementById('solPfId')?.value.trim() || '',
+        tplConfirm: document.getElementById('solTplConfirm')?.value.trim() || '',
+        tplRemind: document.getElementById('solTplRemind')?.value.trim() || '',
+        tplAftercare: document.getElementById('solTplAftercare')?.value.trim() || '',
+        unsubscribe080: document.getElementById('solUnsub080')?.value.trim() || '',
+        birthdayText: document.getElementById('solBirthdayText')?.value.trim() || '',
+        enableConfirm: Boolean(document.getElementById('solEnableConfirm')?.checked),
+        enableAftercare: Boolean(document.getElementById('solEnableAftercare')?.checked),
+        enableRemind: Boolean(document.getElementById('solEnableRemind')?.checked),
+        enableBirthday: Boolean(document.getElementById('solEnableBirthday')?.checked)
+      };
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveMessagingConfig', pin: getGasPin(), config })
+        });
+        const json = await res.json();
+        if (json.status === 'unauthorized') {
+          openGasPinPromptModal('pull');
+          return;
+        }
+        if (json.status === 'ok') {
+          if (json.config) {
+            messagingConfigCache = json.config;
+            populateSolapiSettingsUI(messagingConfigCache);
+          }
+          const kEl = document.getElementById('solApiKey');
+          const sEl = document.getElementById('solApiSecret');
+          if (kEl) kEl.value = '';
+          if (sEl) sEl.value = '';
+          showToast(json.message || '솔라피 설정이 서버 금고에 저장되었습니다.', 'success');
+        } else {
+          showToast(json.message || '설정 저장 실패', 'error');
+        }
+      } catch (err) {
+        console.error('saveSolapiConfig error:', err);
+        showToast('솔라피 설정 저장 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    async function setupGasMessagingTriggers() {
+      const url = getGasUrl();
+      if (!url) {
+        showToast('먼저 GAS 웹 앱 URL을 저장하고 연결해 주세요.', 'info');
+        return;
+      }
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'setupMessagingTriggers', pin: getGasPin() })
+        });
+        const json = await res.json();
+        if (json.status === 'unauthorized') {
+          openGasPinPromptModal('pull');
+          return;
+        }
+        if (json.status === 'ok') {
+          if (json.config) {
+            messagingConfigCache = json.config;
+            populateSolapiSettingsUI(messagingConfigCache);
+          }
+          showToast(json.message, 'success');
+        } else {
+          throw new Error(json.message || '트리거 설정 실패');
+        }
+      } catch (err) {
+        console.error('setupGasMessagingTriggers error:', err);
+        showToast('Apps Script에서 setupMessagingTriggers() 최초 1회 실행(권한 승인)이 필요합니다.', 'info');
+      }
+    }
+
+    async function sendAlimTalkViaGas(type, data, silent = false) {
+      const url = getGasUrl();
+      if (!url) {
+        if (!silent) showToast('GAS 웹 앱이 연결되어 있지 않습니다.', 'info');
+        return false;
+      }
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'sendAlimTalk', pin: getGasPin(), type, data })
+        });
+        const json = await res.json();
+        if (json.status === 'ok') {
+          if (!silent) showToast('💬 카카오 알림톡/문자가 발송되었습니다!', 'success');
+          return true;
+        }
+        if (json.status === 'skipped') {
+          if (!silent) showToast(json.message, 'info');
+          return false;
+        }
+        if (!silent) showToast(json.message || '알림톡 발송에 실패했습니다.', 'error');
+        return false;
+      } catch (err) {
+        console.error('sendAlimTalkViaGas error:', err);
+        if (!silent) showToast('알림톡 발송 요청 중 오류가 발생했습니다.', 'error');
+        return false;
+      }
+    }
+
+    function openSolapiTestSendModal() {
+      if (!getGasUrl()) {
+        showToast('먼저 GAS 웹 앱 URL을 저장하고 연결해 주세요.', 'info');
+        return;
+      }
+      const defaultPhone = document.getElementById('solSender')?.value.trim() || (messagingConfigCache?.senderNumber || '');
+      openModal(`
+        <form onsubmit="submitSolapiTestSend(event)" class="p-6 space-y-4">
+          <div class="flex items-center justify-between border-b border-cream-200 pb-3">
+            <div>
+              <h3 class="text-lg font-bold text-wood-900">💬 솔라피 연동 테스트 발송</h3>
+              <p class="text-xs text-wood-500 mt-0.5">원장님 휴대폰 번호로 테스트 문자를 보내 API 연결을 확인합니다.</p>
+            </div>
+            <button type="button" onclick="closeModal()" class="text-wood-400 hover:text-wood-700 text-xl">&times;</button>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-wood-700 mb-1">수신할 테스트 휴대폰 번호 *</label>
+            <input id="solTestPhone" value="${String(defaultPhone).replace(/"/g, '&quot;')}" required placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 rounded-xl bg-cream-50 border border-cream-300 text-sm outline-none" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm">취소</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold">테스트 문자 보내기</button>
+          </div>
+        </form>
+      `);
+    }
+
+    async function submitSolapiTestSend(e) {
+      e.preventDefault();
+      const phone = document.getElementById('solTestPhone')?.value.trim() || '';
+      if (!phone) return;
+      closeModal();
+      await sendAlimTalkViaGas('test', { phone, customerName: '원장님', force: true });
     }
 
     /*************************************************************************
@@ -2786,40 +3086,45 @@ function jsonResponse(obj) {
       if (!container) return;
 
       const todayObj = new Date(`${TODAY}T00:00:00`);
-      const curMonth = todayObj.getMonth() + 1;
-      const curDay = todayObj.getDate();
+      const curYear = todayObj.getFullYear();
+      const todayMs = todayObj.getTime();
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const isSolapiReady = Boolean(messagingConfigCache && messagingConfigCache.configured);
 
       const bdayList = (state.customers || [])
-        .filter(c => {
-          if (!c.birthDate) return false;
-          const parts = String(c.birthDate).split('-');
-          return parts.length === 3 && Number(parts[1]) === curMonth;
-        })
         .map(c => {
-          const day = Number(String(c.birthDate).split('-')[2]) || 1;
-          const diff = day - curDay;
-          return { ...c, bdayDay: day, diffDays: diff };
+          if (!c.birthDate) return null;
+          const parts = String(c.birthDate).split('-');
+          if (parts.length !== 3) return null;
+          const bMonth = Number(parts[1]);
+          const bDay = Number(parts[2]);
+          if (!bMonth || !bDay) return null;
+          let nextBday = new Date(curYear, bMonth - 1, bDay);
+          if (nextBday.getTime() < todayMs) {
+            nextBday = new Date(curYear + 1, bMonth - 1, bDay);
+          }
+          const diffDays = Math.round((nextBday.getTime() - todayMs) / msPerDay);
+          if (diffDays < 0 || diffDays > 31) return null;
+          return { ...c, bdayMonth: bMonth, bdayDay: bDay, diffDays };
         })
-        .sort((a, b) => {
-          // 오늘/다가오는 생일 우선, 지난 생일은 뒤로
-          const rankA = a.diffDays >= 0 ? a.diffDays : 100 + Math.abs(a.diffDays);
-          const rankB = b.diffDays >= 0 ? b.diffDays : 100 + Math.abs(b.diffDays);
-          return rankA - rankB;
-        });
+        .filter(Boolean)
+        .sort((a, b) => a.diffDays - b.diffDays);
 
-      if (badge) badge.textContent = `${curMonth}월 생일 ${bdayList.length}명`;
+      if (badge) badge.textContent = `D-30 생일 ${bdayList.length}명`;
 
       if (bdayList.length === 0) {
-        container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">${curMonth}월 생일로 등록된 고객이 없습니다. (회원 정보에 생년월일을 입력하면 자동 표시됩니다.)</div>`;
+        container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-wood-400 bg-cream-50 rounded-xl">앞으로 30일 이내 다가오는 생일 고객이 없습니다. (회원 정보에 생년월일을 입력하면 1개월 전부터 자동 표시됩니다.)</div>`;
         return;
       }
 
       container.innerHTML = bdayList.map(c => {
         const dayBadge = c.diffDays === 0
           ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">🎉 오늘 생일!</span>`
-          : c.diffDays > 0
-            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">D-${c.diffDays} (${curMonth}/${c.bdayDay})</span>`
-            : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cream-200 text-wood-600">${curMonth}/${c.bdayDay} (지남)</span>`;
+          : (c.diffDays === 30 || c.diffDays === 31)
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">🎂 1개월 전 (${c.bdayMonth}/${c.bdayDay})</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">D-${c.diffDays} (${c.bdayMonth}/${c.bdayDay})</span>`;
+        const safeName = String(c.name || '').replace(/'/g, "\\'");
+        const safePhone = String(c.phone || '').replace(/'/g, "\\'");
         return `
           <div onclick="navigate('customers', '${c.id}')" class="cursor-pointer p-3.5 rounded-xl border ${c.diffDays === 0 ? 'bg-rose-50/70 border-rose-200' : 'bg-cream-50 border-cream-200'} hover:border-wood-400 transition flex items-center justify-between gap-2.5">
             <div class="min-w-0 space-y-1">
@@ -2830,9 +3135,10 @@ function jsonResponse(obj) {
               </div>
               <p class="text-xs text-wood-500">${c.phone || '-'} · 생년월일 ${c.birthDate}</p>
             </div>
-            <div onclick="event.stopPropagation()" class="flex items-center gap-1.5 shrink-0">
+            <div onclick="event.stopPropagation()" class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+              ${isSolapiReady && c.phone ? `<button type="button" onclick="sendAlimTalkViaGas('birthday', { phone: '${safePhone}', customerName: '${safeName}', force: true })" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition">즉시 발송</button>` : ''}
               <button type="button" onclick="openMessageTemplateModal(null, '${c.id}', 'birthday')" class="px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition">축하 문자</button>
-              <button type="button" onclick="openServiceGrantModal('${c.id}', '${curMonth}월 생일 축하 특별 서비스')" class="px-2.5 py-1.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition">서비스 지급</button>
+              <button type="button" onclick="openServiceGrantModal('${c.id}', '${c.bdayMonth}월 생일 축하 특별 서비스')" class="px-2.5 py-1.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-xs font-semibold transition">서비스 지급</button>
             </div>
           </div>`;
       }).join('');
@@ -3439,6 +3745,11 @@ function jsonResponse(obj) {
             </label>
           ` : ''}
 
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 cursor-pointer">
+            <input id="aptSendAlimTalk" type="checkbox" ${(!a && messagingConfigCache?.configured && messagingConfigCache?.enableConfirm) ? 'checked' : ''} class="rounded text-amber-600" />
+            <span>💬 저장 시 <strong>예약 확정 카카오 알림톡</strong> 자동 발송 ${messagingConfigCache?.configured ? '' : '<span class="text-[10px] text-wood-500">(설정 탭에서 솔라피 연동 필요)</span>'}</span>
+          </label>
+
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-wood-500 hover:bg-wood-600 text-white text-sm font-semibold">저장하기</button>
@@ -3566,10 +3877,22 @@ function jsonResponse(obj) {
         state.appointments.push(payload);
       }
 
+      const shouldSendConfirm = Boolean(document.getElementById('aptSendAlimTalk')?.checked);
+
       saveState();
       closeModal();
       renderAllCurrent();
       showToast(editId ? '예약이 수정되었습니다.' : '새 예약이 등록되었습니다.');
+
+      if (shouldSendConfirm && payload.status === '예약확정' && payload.customerPhone) {
+        sendAlimTalkViaGas('confirm', {
+          phone: payload.customerPhone,
+          customerName: payload.customerName,
+          dateTime: `${payload.date} ${payload.startTime}`,
+          programName: payload.programName,
+          force: true
+        });
+      }
     }
 
     function deleteAppointment(id) {
@@ -3726,6 +4049,11 @@ function jsonResponse(obj) {
             </label>
           ` : ''}
 
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 cursor-pointer">
+            <input id="compSendAftercareTalk" type="checkbox" ${(messagingConfigCache?.configured && messagingConfigCache?.enableAftercare) ? 'checked' : ''} class="rounded text-amber-600" />
+            <span>💬 완료 시 <strong>시술 후 홈케어 카카오 알림톡</strong> 자동 발송 ${messagingConfigCache?.configured ? '' : '<span class="text-[10px] text-wood-500">(설정 탭에서 솔라피 연동 필요)</span>'}</span>
+          </label>
+
           <div class="pt-2 flex justify-end gap-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">취소</button>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-sage-600 hover:bg-sage-700 text-white text-sm font-bold shadow-sm">완료 및 통합 반영</button>
@@ -3881,6 +4209,9 @@ function jsonResponse(obj) {
         }
       }
 
+      const shouldSendAftercare = Boolean(document.getElementById('compSendAftercareTalk')?.checked);
+      const compHomecareVal = document.getElementById('compHomecare').value.trim() || '미온수 세안 후 보습 크림을 충분히 도포해 주세요.';
+
       saveState();
       closeModal();
       renderAllCurrent();
@@ -3890,6 +4221,17 @@ function jsonResponse(obj) {
           : '관리 완료 처리되었습니다. 차트·매출·재고가 자동 반영되었습니다.',
         'success'
       );
+
+      if (shouldSendAftercare && a.customerPhone) {
+        sendAlimTalkViaGas('aftercare', {
+          phone: a.customerPhone,
+          customerName: a.customerName,
+          programName: a.programName,
+          homecare: compHomecareVal,
+          nextVisitDate: nextVisitDate || '추후 안내',
+          force: true
+        });
+      }
     }
 
     function createPendingAppointmentFromNextVisit({ customerId, customerName, customerPhone, date, startTime, duration, programId, programName }) {
@@ -6733,6 +7075,7 @@ function jsonResponse(obj) {
       if (gasInput) gasInput.value = getGasUrl();
       const pinInput = document.getElementById('gasPinInput');
       if (pinInput) pinInput.value = getGasPin();
+      if (messagingConfigCache) populateSolapiSettingsUI(messagingConfigCache);
       const geminiInput = document.getElementById('geminiApiKeyInput');
       if (geminiInput) geminiInput.value = getGeminiApiKey();
       const codeEl = document.getElementById('gasCodePreview');
@@ -8056,8 +8399,9 @@ function jsonResponse(obj) {
 
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             ${custPhone ? `<button type="button" onclick="copyToClipboard('${custPhone}', '연락처가 복사되었습니다.')" class="px-3 py-2 rounded-xl bg-cream-100 hover:bg-cream-200 text-wood-700 text-xs font-semibold">연락처만 복사</button>` : '<span></span>'}
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-cream-100 text-wood-700 text-sm font-medium">닫기</button>
+              ${(messagingConfigCache?.configured && custPhone) ? `<button type="button" onclick="sendCurrentMessageViaSolapi()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold shadow-sm">💬 카톡/문자 바로 발송</button>` : ''}
               <button type="button" onclick="copyCurrentMessageTemplate()" class="px-5 py-2.5 rounded-xl bg-wood-600 hover:bg-wood-700 text-white text-sm font-bold shadow-sm">메시지 전체 복사</button>
             </div>
           </div>
@@ -8110,6 +8454,34 @@ function jsonResponse(obj) {
     function copyCurrentMessageTemplate() {
       const text = document.getElementById('msgTemplateTextarea').value;
       copyToClipboard(text, '알림 메시지가 복사되었습니다! 카카오톡이나 문자에 붙여넣기 하세요.');
+    }
+
+    async function sendCurrentMessageViaSolapi() {
+      const { apt, custName, custPhone, lastChart } = currentMsgContext || {};
+      if (!custPhone) {
+        showToast('고객 연락처가 없습니다.', 'info');
+        return;
+      }
+      const activeBtn = document.querySelector('.msg-tpl-btn.bg-wood-500');
+      const tplType = activeBtn ? activeBtn.dataset.msgtpl : 'confirm';
+      const customText = document.getElementById('msgTemplateTextarea')?.value || '';
+
+      let sendType = 'confirm';
+      if (tplType === 'remind') sendType = 'remind';
+      else if (tplType === 'aftercare') sendType = 'aftercare';
+      else if (tplType === 'birthday' || tplType === 'dormant' || tplType === 'ticket') sendType = 'birthday';
+
+      const ok = await sendAlimTalkViaGas(sendType, {
+        phone: custPhone,
+        customerName: custName,
+        dateTime: apt ? `${apt.date} ${apt.startTime}` : `${TODAY} 11:00`,
+        programName: apt ? apt.programName : (lastChart ? lastChart.programName : '맞춤 관리'),
+        homecare: lastChart?.homecareGuide || '보습 크림을 충분히 도포해 주세요.',
+        nextVisitDate: lastChart?.nextVisitDate || '추후 안내',
+        customText,
+        force: true
+      });
+      if (ok) closeModal();
     }
 
     // Sales Excel (CSV with UTF-8 BOM) Export Modal
